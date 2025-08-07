@@ -1,0 +1,133 @@
+/* src/assets/global.css */
+body.dark-mode {
+  background-color: #1e1e1e;
+  color: #f1f1f1;
+}
+
+body.dark-mode .sidebar,
+body.dark-mode .top-bar,
+body.dark-mode .content {
+  background-color: #2a2a2a;
+  color: #f1f1f1;
+}
+
+body.dark-mode input,
+body.dark-mode textarea,
+body.dark-mode button {
+  background-color: #333;
+  color: white;
+  border: 1px solid #555;
+}
+
+body.dark-mode .nav-btn {
+  background-color: transparent;
+  color: #f1f1f1;
+}
+
+body.dark-mode .nav-btn:hover {
+  background-color: #333;
+}
+
+.course-card,
+.card {
+  background-color: #ffffff;
+  color: #000000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+body.dark-mode .Resources-card,
+body.dark-mode .pdf-card,
+body.dark-mode .note-card,
+body.dark-mode .modal,
+body.dark-mode .course-card,
+body.dark-mode .card {
+  background-color: #2a2a2a;
+  color: #f1f1f1;
+  box-shadow: 0 2px 6px rgba(255, 255, 255, 0.05);
+}
+
+body.dark-mode .progress-text {
+  font-size: 0.85rem;
+  color: #ffffff;
+}
+
+body.dark-mode .pdf-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #ffffff;
+  margin-bottom: 0.5rem;
+  word-break: break-word;
+}
+
+body.dark-mode .custom-calendar {
+  background-color: #2a2a2a;
+  color: #f1f1f1;
+}
+
+body.dark-mode .todo-item label,
+body.dark-mode .close-btn,
+body.dark-mode .modal-header h2,
+body.dark-mode .day-name {
+  color: #ffffff;
+}
+
+body.dark-mode .task-card {
+  background-color: #353535;
+}
+
+body.dark-mode .todo-modal-content {
+  background-color: #2a2a2a;
+}
+
+body.dark-mode .todo-modal-overlay {
+  background-color: #353535bd;
+  overflow-y: auto;
+}
+
+body.dark-mode .todo-input {
+  background-color: #2a2a2a;
+  border: 1px solid #353535;
+}
+
+body.dark-mode .todo-input:focus {
+  border-color: #ffffff;
+}
+
+body.dark-mode .top-bar {
+  border-bottom: 1px solid #353535;
+}
+
+body.dark-mode .sidebar {
+  border-right: 1px solid #353535;
+}
+
+body.dark-mode .card {
+  border: 1px solid #313131;
+  transition: box-shadow 0.2s;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+body.dark-mode .card:hover {
+  box-shadow: 0 4px 15px rgba(131, 131, 131, 0.2);
+}
+
+body.dark-mode .settings-card {
+  background-color: #2a2a2a;
+  box-shadow: 0 4px 16px rgba(255, 255, 255, 0.05);
+}
+
+body.dark-mode .note-card,
+body.dark-mode .assignment-card,
+body.dark-mode .notes-card,
+body.dark-mode .resource-card,
+body.dark-mode .course-card {
+  border: 1px solid #2a2a2a;
+  background-color: #2a2a2a;
+  color: #ffffff;
+  box-shadow: 0 4px 15px rgba(131, 131, 131, 0.089);
+}
+
+body.dark-mode .progress-bar,
+body.dark-mode .progress-bar-container {
+  background-color: #313131;
+}
