@@ -1,178 +1,217 @@
-<!-- src/views/NotesPage.vue -->
 <template>
-  <div class="dashboard" :class="{ 'sidebar-open': isSidebarOpen }">
-    <!-- ─── Sidebar ─────────────────────────────────────────── -->
-    <aside class="sidebar" :class="{ open: isSidebarOpen }">
-      <nav class="nav">
-        <ul>
-          <li>
-            <router-link to="/dashboard" class="nav-btn dashboard-link" exact-active-class="active">
-              <img src="/dashboard.png" alt="" class="icon" />
-              <span>Dashboard</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link
-              to="/assignments"
-              class="nav-btn assignments-link"
-              exact-active-class="active"
+  <AppShell>
+    <div class="notes-page">
+      <AppPageHeader
+        title="Notes"
+        subtitle="Capture ideas and keep useful details easy to find."
+      >
+        <template #actions>
+          <AppButton @click="openNoteModal()">
+            <Plus :size="17" aria-hidden="true" />
+            New note
+          </AppButton>
+        </template>
+      </AppPageHeader>
+
+      <p v-if="pageError" class="notes-error" role="alert">
+        {{ pageError }}
+        <AppButton variant="ghost" @click="fetchNotes">Try again</AppButton>
+      </p>
+
+      <div class="notes-toolbar">
+        <SearchField
+          v-model="searchQuery"
+          placeholder="Search notes"
+          label="Search notes"
+        />
+        <span>{{ filteredNotes.length }} {{ filteredNotes.length === 1 ? 'note' : 'notes' }}</span>
+      </div>
+
+      <div v-if="filteredNotes.length" class="notes-grid">
+        <AppCard v-for="note in filteredNotes" :key="note.id" class="note-card">
+          <div class="note-card__header">
+            <button
+              class="note-card__title"
+              type="button"
+              :aria-label="`Edit ${note.title}`"
+              @click="openNoteModal(note)"
             >
-              <img src="/ClipboardText.png" alt="" class="icon2" />
-              <span>Assignments</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/schedule" class="nav-btn schedule-link" exact-active-class="active">
-              <img src="/Calendar.png" alt="" class="icon3" />
-              <span>Schedule</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/resources" class="nav-btn resources-link" exact-active-class="active">
-              <img src="/Resources.png" alt="" class="icon5" />
-              <span>Resources</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/notes" class="nav-btn notes-link" exact-active-class="active">
-              <img src="/Notes.png" alt="" class="icon6" />
-              <span>Notes</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/courses" class="nav-btn courses-link" exact-active-class="active">
-              <img src="/Courses.png" alt="" class="icon7" />
-              <span>Courses</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/settings" class="nav-btn settings-link" exact-active-class="active">
-              <img src="/Settings.png" alt="" class="icon8" />
-              <span>Settings</span>
-            </router-link>
-          </li>
-        </ul>
-      </nav>
-      <button class="logout-btn sidebar-logout" @click="confirmLogout">Log Out</button>
-    </aside>
-
-    <!-- ─── Top Bar ─────────────────────────────────────────── -->
-    <header class="top-bar">
-      <button class="sidebar-toggle" @click="toggleSidebar" aria-label="Toggle sidebar">
-        <span class="bar bar1"></span>
-        <span class="bar bar2"></span>
-        <span class="bar bar3"></span>
-      </button>
-
-      <img src="/Admin Logo.png" alt="Logo" class="brand-logo" />
-
-      <div class="user-display">
-        <transition name="fade" mode="out-in">
-          <span class="greeting-text" :key="greeting">{{ greeting }}</span>
-        </transition>
-      </div>
-    </header>
-
-    <!-- ─── Main Content ────────────────────────────────────── -->
-    <main class="content">
-      <div class="notes-header">
-        <div class="text-content">
-          <h1>Notes</h1>
-          <p class="notes-tagline">Jot it down. Keep it sharp.</p>
-        </div>
-        <button class="add-note-btn" @click="openNoteModal()">+ New Note</button>
-      </div>
-
-      <div class="notes-list">
-        <div v-for="note in notes" :key="note.id" class="note-card">
-          <div class="note-header">
-            <h3>{{ note.title }}</h3>
-            <div class="note-actions">
-              <button @click="openNoteModal(note)">✏️</button>
-              <button @click="deleteNote(note.id)">🗑️</button>
+              {{ note.title }}
+            </button>
+            <div class="note-card__actions">
+              <AppButton
+                variant="ghost"
+                icon-only
+                :aria-label="`Edit ${note.title}`"
+                @click="openNoteModal(note)"
+              >
+                <Pencil :size="17" aria-hidden="true" />
+              </AppButton>
+              <AppButton
+                variant="ghost"
+                icon-only
+                :aria-label="`Delete ${note.title}`"
+                @click="requestDelete(note)"
+              >
+                <Trash2 :size="17" aria-hidden="true" />
+              </AppButton>
             </div>
           </div>
-          <p>{{ note.content }}</p>
-        </div>
+          <p class="note-card__preview">{{ note.content }}</p>
+        </AppCard>
       </div>
-    </main>
 
-    <!-- Modal -->
-    <div v-if="showModal" class="modal-overlay">
-      <div class="modal">
-        <h2>{{ isEditing ? 'Edit Note' : 'Add New Note' }}</h2>
-        <input v-model="newTitle" type="text" placeholder="Title" />
-        <textarea v-model="newContent" placeholder="Content"></textarea>
-        <div class="modal-actions">
-          <button @click="saveNote">{{ isEditing ? 'Update' : 'Save' }}</button>
-          <button @click="closeNoteModal">Cancel</button>
+      <AppCard v-else class="notes-empty">
+        <AppEmptyState
+          :title="notes.length ? 'No matching notes' : 'No notes yet'"
+          :description="
+            notes.length
+              ? 'Try another search to find the note you need.'
+              : 'Save a thought, reminder, or useful detail for later.'
+          "
+        >
+          <template #icon><NotebookPen :size="23" aria-hidden="true" /></template>
+          <template #action>
+            <AppButton
+              v-if="notes.length && searchQuery"
+              variant="secondary"
+              @click="searchQuery = ''"
+            >
+              Clear search
+            </AppButton>
+            <AppButton v-else @click="openNoteModal()">
+              <Plus :size="17" aria-hidden="true" />
+              Create a note
+            </AppButton>
+          </template>
+        </AppEmptyState>
+      </AppCard>
+
+      <Transition name="notes-toast">
+        <div v-if="toastMessage" class="notes-toast" role="status" aria-live="polite">
+          <span>{{ toastMessage }}</span>
+          <AppButton
+            variant="ghost"
+            icon-only
+            aria-label="Dismiss notification"
+            @click="clearToast"
+          >
+            <X :size="17" aria-hidden="true" />
+          </AppButton>
         </div>
-      </div>
+      </Transition>
+
+      <AppModal
+        :open="showNoteModal"
+        :title="isEditing ? 'Edit note' : 'New note'"
+        description="Write it down now so you can find it when you need it."
+        @close="closeNoteModal"
+      >
+        <form class="note-form" @submit.prevent="saveNote">
+          <p v-if="formError" class="notes-error" role="alert">{{ formError }}</p>
+          <AppField for-id="note-title" label="Title" required>
+            <AppInput
+              id="note-title"
+              v-model="newTitle"
+              placeholder="Give your note a title"
+              required
+              maxlength="120"
+            />
+          </AppField>
+          <AppField for-id="note-content" label="Note" required>
+            <AppTextarea
+              id="note-content"
+              v-model="newContent"
+              placeholder="Start writing…"
+              required
+              :rows="8"
+            />
+          </AppField>
+          <div class="note-form__footer">
+            <span>{{ newContent.length }} characters</span>
+            <div class="note-form__actions">
+              <AppButton variant="secondary" type="button" @click="closeNoteModal">
+                Cancel
+              </AppButton>
+              <AppButton type="submit" :loading="isSaving">
+                {{ isEditing ? 'Save changes' : 'Save note' }}
+              </AppButton>
+            </div>
+          </div>
+        </form>
+      </AppModal>
+
+      <AppModal
+        :open="isDeleteConfirmOpen"
+        title="Delete this note?"
+        :description="`“${selectedNote?.title || 'This note'}” will be permanently deleted.`"
+        @close="closeDeleteDialog"
+      >
+        <template #footer>
+          <AppButton variant="secondary" @click="closeDeleteDialog">Keep note</AppButton>
+          <AppButton variant="danger" :loading="isDeleting" @click="deleteNote">
+            Delete note
+          </AppButton>
+        </template>
+      </AppModal>
     </div>
-  </div>
+  </AppShell>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { NotebookPen, Pencil, Plus, Trash2, X } from '@lucide/vue'
+import AppShell from '@/components/AppShell.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import AppEmptyState from '@/components/ui/EmptyState.vue'
+import AppField from '@/components/ui/AppField.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import AppPageHeader from '@/components/ui/AppPageHeader.vue'
+import AppTextarea from '@/components/ui/AppTextarea.vue'
+import SearchField from '@/components/ui/SearchField.vue'
+import { localData, type Note } from '@/services/localData'
 
+const route = useRoute()
 const router = useRouter()
-const isSidebarOpen = ref(localStorage.getItem('isSidebarOpen') === 'true')
-
-watch(isSidebarOpen, (newVal) => {
-  localStorage.setItem('isSidebarOpen', newVal.toString())
-})
-
-function toggleSidebar() {
-  isSidebarOpen.value = !isSidebarOpen.value
-}
-
-function confirmLogout() {
-  if (confirm('Are you sure you want to log out?')) {
-    router.push('/login')
-  }
-}
-
-// ─── Note Interface and State ──────────────────────────────
-interface Note {
-  id: number
-  title: string
-  content: string
-}
-
 const notes = ref<Note[]>([])
-const showModal = ref(false)
+const searchQuery = ref('')
+const showNoteModal = ref(false)
+const isEditing = ref(false)
+const isSaving = ref(false)
+const isDeleting = ref(false)
+const isDeleteConfirmOpen = ref(false)
+const editNoteId = ref<number | null>(null)
+const selectedNote = ref<Note | null>(null)
 const newTitle = ref('')
 const newContent = ref('')
-const isEditing = ref(false)
-const editNoteId = ref<number | null>(null)
+const formError = ref('')
+const pageError = ref('')
+const toastMessage = ref('')
+let toastTimer: ReturnType<typeof setTimeout> | undefined
 
-const FSM_URL = 'http://localhost:3000/notes'
+const filteredNotes = computed(() => {
+  const query = searchQuery.value.trim().toLocaleLowerCase()
+  if (!query) return notes.value
+  return notes.value.filter((note) =>
+    `${note.title} ${note.content}`.toLocaleLowerCase().includes(query),
+  )
+})
 
-// ─── FSM Request Helper ────────────────────────────────────
-async function sendFSM(transition: string, data: any = {}) {
-  const res = await fetch(FSM_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transition, data }),
-  })
-  return await res.json()
-}
-
-// ─── Fetch Notes on Mount via FSM ──────────────────────────
-onMounted(fetchNotes)
-
-async function fetchNotes() {
+function fetchNotes() {
   try {
-    const res = await sendFSM('FETCH_NOTES')
-    notes.value = res.notes || []
-  } catch (err) {
-    console.error('FSM error fetching notes:', err)
+    notes.value = localData.notes.list()
+    pageError.value = ''
+  } catch (error) {
+    pageError.value = error instanceof Error ? error.message : 'Could not load notes from storage.'
+    console.error('Failed to load notes:', error)
   }
 }
 
-// ─── Open Note Modal ───────────────────────────────────────
 function openNoteModal(note?: Note) {
+  formError.value = ''
   if (note) {
     isEditing.value = true
     editNoteId.value = note.id
@@ -184,638 +223,302 @@ function openNoteModal(note?: Note) {
     newTitle.value = ''
     newContent.value = ''
   }
-  showModal.value = true
+  showNoteModal.value = true
 }
 
-// ─── Close Modal ───────────────────────────────────────────
 function closeNoteModal() {
-  showModal.value = false
-  newTitle.value = ''
-  newContent.value = ''
+  showNoteModal.value = false
   isEditing.value = false
   editNoteId.value = null
+  newTitle.value = ''
+  newContent.value = ''
+  formError.value = ''
 }
 
-// ─── Save Note (Add or Edit) via FSM ───────────────────────
-async function saveNote() {
+function saveNote() {
   const title = newTitle.value.trim()
   const content = newContent.value.trim()
-  if (!title || !content) return
+  if (!title || !content) {
+    formError.value = 'Add a title and some note content before saving.'
+    return
+  }
 
+  isSaving.value = true
+  formError.value = ''
   try {
     if (isEditing.value && editNoteId.value !== null) {
-      await sendFSM('UPDATE_NOTE', {
-        id: editNoteId.value,
-        title,
-        content,
-      })
+      const updated = localData.notes.update(editNoteId.value, { title, content })
+      if (!updated) throw new Error('This note is no longer available.')
+      showToast('Note updated')
     } else {
-      await sendFSM('ADD_NOTE', { title, content })
+      localData.notes.add({ title, content })
+      showToast('Note saved')
     }
-
-    await fetchNotes()
+    notes.value = localData.notes.list()
     closeNoteModal()
-  } catch (err) {
-    console.error('FSM error saving note:', err)
+  } catch (error) {
+    formError.value = error instanceof Error ? error.message : 'Could not save this note.'
+    console.error('Failed to save note:', error)
+  } finally {
+    isSaving.value = false
   }
 }
 
-// ─── Delete Note via FSM ───────────────────────────────────
-async function deleteNote(id: number) {
-  const confirmDelete = confirm('Are you sure you want to delete this note?')
-  if (!confirmDelete) return
+function requestDelete(note: Note) {
+  selectedNote.value = note
+  isDeleteConfirmOpen.value = true
+}
 
+function closeDeleteDialog() {
+  if (isDeleting.value) return
+  isDeleteConfirmOpen.value = false
+  selectedNote.value = null
+}
+
+function deleteNote() {
+  if (!selectedNote.value) return
+  isDeleting.value = true
   try {
-    await sendFSM('DELETE_NOTE', { id })
-    notes.value = notes.value.filter((note) => note.id !== id)
-  } catch (err) {
-    console.error('FSM error deleting note:', err)
+    localData.notes.delete(selectedNote.value.id)
+    notes.value = localData.notes.list()
+    isDeleteConfirmOpen.value = false
+    selectedNote.value = null
+    showToast('Note deleted')
+  } catch (error) {
+    pageError.value = error instanceof Error ? error.message : 'Could not delete this note.'
+    console.error('Failed to delete note:', error)
+  } finally {
+    isDeleting.value = false
   }
 }
 
-//USER DISPLAY
-const greetings = [
-  'Hi there!',
-  'Hola!',
-  'Bonjour!',
-  'Hallo!',
-  'Ciao!',
-  'Olá!',
-  'नमस्ते!',
-  '你好!',
-  'Salam!',
-]
+function showToast(message: string) {
+  clearTimeout(toastTimer)
+  toastMessage.value = message
+  toastTimer = setTimeout(() => {
+    toastMessage.value = ''
+  }, 3500)
+}
 
-const greeting = ref(greetings[0])
-let index = 0
+function clearToast() {
+  clearTimeout(toastTimer)
+  toastMessage.value = ''
+}
 
-onMounted(() => {
-  setInterval(() => {
-    index = (index + 1) % greetings.length
-    greeting.value = greetings[index]
-  }, 2000) // change greeting every 2 seconds
-})
+watch(
+  () => route.query.create,
+  (shouldCreate) => {
+    if (!shouldCreate) return
+    openNoteModal()
+    const query = { ...route.query }
+    delete query.create
+    router.replace({ path: route.path, query })
+  },
+  { immediate: true },
+)
+
+onMounted(fetchNotes)
+onUnmounted(clearToast)
 </script>
 
 <style scoped>
-.notes-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 0.5rem;
-}
-
-.text-content {
-  display: flex;
-  flex-direction: column;
-}
-
-.add-note-btn {
-  padding: 0.6rem 1.2rem;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: white;
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.add-note-btn:hover {
-  background: #003092;
-}
-
-.note-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.note-actions button {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-size: 1.2rem;
-  margin-left: 0.3rem;
-  transition: transform 0.2s;
-}
-
-.note-actions button:hover {
-  transform: scale(1.2);
-}
-
-.notes-list {
-  margin-top: 0.2rem;
+.notes-page {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1rem;
+  gap: var(--space-6);
   width: 100%;
+  min-width: 0;
+  padding-bottom: var(--space-8);
+}
+
+.notes-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.notes-toolbar > :first-child {
+  width: min(100%, 28rem);
+}
+
+.notes-toolbar > span {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: var(--space-4);
 }
 
 .note-card {
-  background: #ffffff;
-  border: 1px solid #ccc;
-  padding: 1rem;
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
-  transition: 0.3s ease;
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
 }
 
-.note-card:hover {
-  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
-}
-
-.empty-notes {
-  font-weight: 500;
-  color: #727272;
-  font-style: italic;
-  margin-top: 1rem;
-}
-
-.fab {
-  position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  background-color: #f69513;
-  border: none;
-  color: white;
-  font-size: 2rem;
-  border-radius: 50%;
-  width: 50px;
-  height: 50px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
-  z-index: 1001;
-}
-
-.fab:hover {
-  background-color: #003092;
-}
-
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 1100;
+.note-card__header {
   display: flex;
-  justify-content: center;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
-.modal {
-  background: white;
-  padding-top: 0.5rem;
-  padding-right: 3.2rem;
-  padding-left: 1.85rem;
-  padding-bottom: 0.5rem;
-  border-radius: 10px;
-  width: 90%;
-  max-width: 400px;
-}
-
-.modal input,
-.modal textarea {
-  width: 100%;
-  margin-top: 0.5rem;
-  padding: 0.6rem;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font-family: 'Roboto', sans-serif;
-  font-size: 1rem;
-}
-
-.modal-actions {
-  margin-right: -1rem;
-  margin-top: 1rem;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.modal-actions button {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.modal-actions button:first-child {
-  background-color: #176bb4;
-  color: white;
-}
-
-.modal-actions button:last-child {
-  background-color: #ccc;
-  color: #333;
-}
-
-.nav-btn.active {
-  background-color: #f69513;
-  color: white;
-}
-
-.nav-btn.active .icon,
-.nav-btn.active .icon2,
-.nav-btn.active .icon3,
-.nav-btn.active .icon4,
-.nav-btn.active .icon5,
-.nav-btn.active .icon6,
-.nav-btn.active .icon7,
-.nav-btn.active .icon8 {
-  filter: brightness(0) invert(1);
-}
-
-.dashboard-link.active {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.assignments-link.active {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.schedule-link.active {
-  background-color: #f69513;
-  color: #ffffff;
-}
-
-.chats-link:active {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.resources-link:active {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.notes-link:active {
-  background-color: #f69513;
-  color: #ffffff;
-}
-
-.courses-link:active {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.settings-link:active {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.user-display {
-  font-family: 'Poppins', sans-serif;
+.note-card__title {
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-h3);
   font-weight: 600;
-  border-radius: 20px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: white;
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
 
+.note-card__title:hover {
+  color: var(--color-accent);
+}
+
+.note-card__title:focus-visible {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--color-accent);
+  outline-offset: var(--space-1);
+}
+
+.note-card__actions {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 35px; /* Fixed height */
-  position: relative;
-  min-width: 80px; /* Ensures it doesn't shrink as greetings change */
-  overflow: hidden;
+  flex: 0 0 auto;
+  gap: var(--space-1);
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.6s ease;
+.note-card__preview {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body);
+  line-height: 1.6;
 }
-.fade-enter-from,
-.fade-leave-to {
+
+.notes-empty {
+  display: grid;
+  min-height: 15rem;
+  place-items: center;
+}
+
+.notes-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.note-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.note-form__footer,
+.note-form__actions {
+  display: flex;
+  align-items: center;
+}
+
+.note-form__footer {
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.note-form__footer > span {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.note-form__actions {
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.notes-toast {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-popover);
+}
+
+.notes-toast-enter-active,
+.notes-toast-leave-active {
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.notes-toast-enter-from,
+.notes-toast-leave-to {
+  transform: translateY(var(--space-2));
   opacity: 0;
 }
 
-.sidebar-logout {
-  margin-top: 10rem; /* pushes logout to the bottom of the column */
-  margin-bottom: 2rem; /* adjusts how far from the bottom it sits */
-  margin-left: 1rem;
-  margin-right: 1rem;
-  padding: 0.9rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  border: none;
-  border-radius: 4px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: #ffffff;
-  animation: color 8s ease-in-out infinite;
-  background-size: 200% 200%;
-  cursor: pointer;
-  display: left;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.sidebar-logout:hover {
-  background: #ffffff;
-  color: #003092;
-}
-
-.dashboard {
-  margin-top: 0.3rem;
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  overflow-x: hidden;
-}
-
-.sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 210px;
-  height: 100vh;
-  padding: 60px 1rem 0;
-  background: #ffffff;
-  color: #fff;
-  border-right: 1px solid #808080;
-  transform: translateX(-100%);
-  transition: transform 0.3s ease;
-  z-index: 900;
-  display: flex;
-  flex-direction: column;
-}
-
-.sidebar.open {
-  transform: translateX(0);
-}
-
-.nav ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.nav li {
-  margin-bottom: 0.5rem;
-}
-
-.nav a {
-  color: #727272;
-  background: #ffffff;
-  text-decoration: none;
-  font-weight: 550;
-  font-family: 'Poppins', sans-serif;
-  padding: 0.5rem 0.2rem;
-}
-
-.dashboard-link:hover {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.assignments-link:hover {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.schedule-link:hover {
-  background-color: #f69513;
-  color: #ffffff;
-}
-
-.chats-link:hover {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.resources-link:hover {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.notes-link:hover {
-  background-color: #f69513;
-  color: #ffffff;
-}
-
-.courses-link:hover {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.settings-link:hover {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.top-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 98%;
-  height: 50px;
-  padding: 0 1.1rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #fff;
-  border-bottom: 1px solid #808080;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-}
-
-.sidebar-toggle {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0.5rem;
-}
-
-.bar {
-  width: 24px;
-  height: 3px;
-  border-radius: 2px;
-}
-
-.bar1 {
-  background: #003092;
-}
-.bar2 {
-  background: #176bb4;
-}
-.bar3 {
-  background: #f69513;
-}
-
-.logout-btn {
-  margin-top: 12.4rem;
-  padding: 0.5rem 1.1rem;
-  padding: 0.4rem 1.1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  border: none;
-  border-radius: 4px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: #ffffff;
-  animation: color 8s ease-in-out infinite;
-  background-size: 200% 200%;
-  cursor: pointer;
-}
-
-@keyframes color {
-  0% {
-    background-position: 0 50%;
+@media (max-width: 40rem) {
+  .notes-toolbar {
+    align-items: stretch;
+    flex-direction: column;
   }
-  50% {
-    background-position: 100% 50%;
+
+  .notes-toolbar > :first-child {
+    width: 100%;
   }
-  100% {
-    background-position: 0 50%;
+
+  .notes-toolbar > span {
+    align-self: flex-end;
   }
-}
 
-.logout-btn:hover {
-  background: #ffffff;
-  color: #003092;
-}
-
-.content {
-  flex: 1;
-  display: flex;
-  flex-direction: column; /* stack items downward */
-  justify-content: flex-start; /* start at top */
-  align-items: flex-start; /* flush left */
-  padding: 30px 3rem 0rem; /* keep top padding for the fixed bar */
-  text-align: left;
-  transition: margin-left 0.3s ease;
-}
-
-.notes-tagline {
-  margin-top: -1.5rem;
-  font-size: 1rem;
-  font-weight: 700;
-  font-family: 'Poppins', sans-serif;
-  letter-spacing: 0.3px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  background-size: 200% 200%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: gradientMove 5s ease-in-out infinite;
-}
-
-.sidebar-open .content {
-  margin-left: 200px;
-}
-
-span,
-.brand {
-  font-family: 'Poppins', sans-serif;
-}
-
-h1,
-h2,
-h3 {
-  font-family: 'Poppins', sans-serif;
-  font-weight: 200;
-}
-
-p,
-label,
-input,
-button {
-  font-family: 'Roboto', sans-serif;
-}
-
-.nav-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  padding: 0.55rem 0.5rem;
-  border-radius: 4px;
-  text-decoration: none;
-  transition:
-    background 0.25s ease,
-    color 0.25s ease;
-}
-
-.icon {
-  width: 17px;
-  height: 17px;
-}
-.icon2 {
-  width: 20px;
-  height: 21px;
-}
-.icon3 {
-  width: 20px;
-  height: 22px;
-}
-.icon4 {
-  width: 19px;
-  height: 16px;
-}
-.icon5 {
-  width: 17px;
-  height: 16px;
-}
-.icon6 {
-  width: 20px;
-  height: 19px;
-}
-.icon7 {
-  width: 20px;
-  height: 19px;
-}
-.icon8 {
-  width: 18px;
-  height: 18px;
-}
-
-.nav-btn:hover .icon,
-.nav-btn:hover .icon2,
-.nav-btn:hover .icon3,
-.nav-btn:hover .icon4,
-.nav-btn:hover .icon5,
-.nav-btn:hover .icon6,
-.nav-btn:hover .icon7,
-.nav-btn:hover .icon8 {
-  filter: brightness(0) invert(1);
-  transition: filter 0.25s ease;
-}
-
-h1 {
-  font-size: 2rem;
-  font-weight: 700;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  background-size: 200% 200%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: gradientMove 5s ease-in-out infinite;
-}
-
-@keyframes gradientMove {
-  0% {
-    background-position: 0% 50%;
+  .note-form__footer {
+    align-items: flex-start;
+    flex-direction: column;
   }
-  50% {
-    background-position: 100% 50%;
+
+  .note-form__actions {
+    width: 100%;
   }
-  100% {
-    background-position: 0% 50%;
+
+  .note-form__actions > * {
+    flex: 1;
+  }
+
+  .notes-error {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .notes-toast {
+    right: var(--space-3);
+    bottom: calc(var(--space-12) + var(--space-4));
+    left: var(--space-3);
+    justify-content: space-between;
   }
 }
 </style>

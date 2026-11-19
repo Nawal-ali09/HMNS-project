@@ -8,7 +8,7 @@ import SchedulePage from '@/views/SchedulePage.vue'
 import ResourcesPage from '@/views/ResourcesPage.vue' // ← import at the top
 import NotesPage from '@/views/NotesPage.vue'
 import CoursesPage from '@/views/CoursesPage.vue'
-import SettingsPage from '@/views/SetttingsPage.vue'
+import SettingsPage from '@/views/SettingsPage.vue'
 
 const routes = [
   { path: '/', redirect: '/login' },

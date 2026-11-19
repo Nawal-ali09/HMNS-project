@@ -2,6 +2,12 @@
 
 This template should help get you started developing with Vue 3 in Vite.
 
+## Local-only data
+
+The app runs without the API or MySQL servers. Accounts and app data are stored in the
+current browser's local storage and are not shared across browsers or devices. This is for
+local development only; browser-local sign-in is not a secure production authentication system.
+
 ## Recommended IDE Setup
 
 [VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
