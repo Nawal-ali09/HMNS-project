@@ -41,9 +41,8 @@ function isToday(day: number) {
 <style scoped>
 .custom-calendar {
   width: 100%;
-  font-family: 'Poppins', sans-serif;
-  background-color: #ffffff;
-  color: #1f2937;
+  background-color: var(--color-surface);
+  color: var(--color-text);
   padding: 12px;
   border-radius: 10px;
 }
@@ -64,7 +63,7 @@ function isToday(day: number) {
 .day-name {
   font-weight: 500;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .day {
@@ -74,21 +73,7 @@ function isToday(day: number) {
 }
 
 .day.today {
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513, #ff6b6b);
-  background-size: 200% 200%;
-  color: white;
-  animation: gradientMove 5s ease-in-out infinite;
-}
-
-@keyframes gradientMove {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
 }
 </style>

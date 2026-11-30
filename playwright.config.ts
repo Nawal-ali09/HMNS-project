@@ -1,6 +1,52 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
+const responsiveViewports = [
+  { name: '320x568', width: 320, height: 568, isMobile: true, hasTouch: true },
+  { name: '375x667', width: 375, height: 667, isMobile: true, hasTouch: true },
+  { name: '390x844', width: 390, height: 844, isMobile: true, hasTouch: true },
+  { name: '430x932', width: 430, height: 932, isMobile: true, hasTouch: true },
+  { name: '768x1024', width: 768, height: 1024, isMobile: true, hasTouch: true },
+  { name: '1024x768', width: 1024, height: 768, isMobile: false, hasTouch: true },
+  { name: '1280x720', width: 1280, height: 720, isMobile: false, hasTouch: false },
+  { name: '1440x900', width: 1440, height: 900, isMobile: false, hasTouch: false },
+  { name: '1920x1080', width: 1920, height: 1080, isMobile: false, hasTouch: false },
+]
+
+const responsiveProjects = responsiveViewports.map((viewport) => ({
+  name: `viewport-${viewport.name}`,
+  testMatch: '**/responsive.spec.ts',
+  use: {
+    ...devices['Desktop Chrome'],
+    viewport: { width: viewport.width, height: viewport.height },
+    isMobile: viewport.isMobile,
+    hasTouch: viewport.hasTouch,
+    headless: true,
+  },
+}))
+
+const deviceProjects = [
+  {
+    name: 'device-iphone',
+    testMatch: '**/responsive.spec.ts',
+    use: { ...devices['iPhone 13'], headless: true },
+  },
+  {
+    name: 'device-pixel',
+    testMatch: '**/responsive.spec.ts',
+    use: { ...devices['Pixel 7'], headless: true },
+  },
+  {
+    name: 'device-ipad-landscape',
+    testMatch: '**/responsive.spec.ts',
+    use: {
+      ...devices['iPad (gen 7)'],
+      viewport: { width: 1024, height: 768 },
+      headless: true,
+    },
+  },
+]
+
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
@@ -40,29 +86,34 @@ export default defineConfig({
     trace: 'on-first-retry',
 
     /* Only on CI systems run the tests headless */
-    headless: !!process.env.CI,
+    headless: true,
   },
 
   /* Configure projects for major browsers */
   projects: [
     {
       name: 'chromium',
+      testIgnore: '**/responsive.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
       },
     },
     {
       name: 'firefox',
+      testIgnore: '**/responsive.spec.ts',
       use: {
         ...devices['Desktop Firefox'],
       },
     },
     {
       name: 'webkit',
+      testIgnore: '**/responsive.spec.ts',
       use: {
         ...devices['Desktop Safari'],
       },
     },
+    ...responsiveProjects,
+    ...deviceProjects,
 
     /* Test against mobile viewports. */
     // {

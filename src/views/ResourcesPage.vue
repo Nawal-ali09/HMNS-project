@@ -1,750 +1,1121 @@
-<!-- src/views/ResourcesPage.vue -->
 <template>
-  <div class="dashboard" :class="{ 'sidebar-open': isSidebarOpen }">
-    <!-- ─── Sidebar ─────────────────────────────────────────── -->
-    <aside class="sidebar" :class="{ open: isSidebarOpen }">
-      <nav class="nav">
-        <ul>
-          <li>
-            <router-link to="/dashboard" class="nav-btn dashboard-link" exact-active-class="active">
-              <img src="/dashboard.png" alt="" class="icon" />
-              <span>Dashboard</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link
-              to="/assignments"
-              class="nav-btn assignments-link"
-              exact-active-class="active"
+  <AppShell>
+    <main class="resources-page" aria-label="Resources library">
+      <AppPageHeader
+        title="Resources"
+        subtitle="Your visual library for course PDFs and study materials."
+      >
+        <template #actions>
+          <AppButton @click="openFilePicker">
+            <Upload :size="17" aria-hidden="true" />
+            Upload PDFs
+          </AppButton>
+        </template>
+      </AppPageHeader>
+
+      <StorageMeter :usage="storageUsage" :resources="resources" />
+
+      <section class="resource-toolbar" aria-label="Find and organize PDFs">
+        <SearchField
+          ref="searchComponent"
+          v-model="searchQuery"
+          class="resource-search"
+          placeholder="Search by file name"
+          label="Search PDF resources"
+        />
+        <div class="resource-filters" role="group" aria-label="Filter PDFs">
+          <button
+            v-for="chip in filterChips"
+            :key="String(chip.value)"
+            :aria-pressed="filter === chip.value"
+            @click="selectFilter(chip.value)"
+          >
+            {{ chip.label }}
+          </button>
+        </div>
+        <div class="resource-toolbar__controls">
+          <label class="sr-only" for="resource-sort">Sort PDFs</label>
+          <select id="resource-sort" v-model="sort" class="ui-field">
+            <option value="newest">Newest</option>
+            <option value="name">Name A–Z</option>
+            <option value="size">Size</option>
+            <option value="opened">Recently opened</option>
+          </select>
+          <div class="resource-view-switch" role="group" aria-label="Library layout">
+            <button :aria-pressed="view === 'grid'" aria-label="Grid view" @click="view = 'grid'">
+              <LayoutGrid :size="17" />
+            </button>
+            <button :aria-pressed="view === 'list'" aria-label="List view" @click="view = 'list'">
+              <List :size="17" />
+            </button>
+          </div>
+          <AppButton variant="secondary" @click="selectionMode = !selectionMode">
+            {{ selectionMode ? 'Done selecting' : 'Select files' }}
+          </AppButton>
+        </div>
+      </section>
+
+      <section
+        v-if="recentlyOpened.length && filter === 'all' && !searchQuery"
+        class="continue-strip"
+        aria-labelledby="continue-heading"
+      >
+        <div class="continue-strip__heading">
+          <div>
+            <h2 id="continue-heading">Continue where you left off</h2>
+            <p>Your recently opened PDFs</p>
+          </div>
+        </div>
+        <div class="continue-strip__items">
+          <button
+            v-for="resource in recentlyOpened"
+            :key="resource.id"
+            class="continue-strip__item"
+            @click="openReader(resource)"
+          >
+            <span class="continue-strip__icon"><FileText :size="18" /></span>
+            <span
+              ><strong>{{ resource.name }}</strong
+              ><small>{{ courseFor(resource)?.title ?? 'Unassigned' }}</small></span
             >
-              <img src="/ClipboardText.png" alt="" class="icon2" />
-              <span>Assignments</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/schedule" class="nav-btn schedule-link" exact-active-class="active">
-              <img src="/Calendar.png" alt="" class="icon3" />
-              <span>Schedule</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/resources" class="nav-btn resources-link" exact-active-class="active">
-              <img src="/Resources.png" alt="" class="icon5" />
-              <span>Resources</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/notes" class="nav-btn notes-link" exact-active-class="active">
-              <img src="/Notes.png" alt="" class="icon6" />
-              <span>Notes</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/courses" class="nav-btn courses-link" exact-active-class="active">
-              <img src="/Courses.png" alt="" class="icon7" />
-              <span>Courses</span>
-            </router-link>
-          </li>
-          <li>
-            <router-link to="/settings" class="nav-btn settings-link" exact-active-class="active">
-              <img src="/Settings.png" alt="" class="icon8" />
-              <span>Settings</span>
-            </router-link>
-          </li>
-        </ul>
-      </nav>
-      <button class="logout-btn sidebar-logout" @click="confirmLogout">Log Out</button>
-    </aside>
-
-    <!-- ─── Top Bar ─────────────────────────────────────────── -->
-    <header class="top-bar">
-      <button class="sidebar-toggle" @click="toggleSidebar" aria-label="Toggle sidebar">
-        <span class="bar bar1"></span>
-        <span class="bar bar2"></span>
-        <span class="bar bar3"></span>
-      </button>
-
-      <img src="/Admin Logo.png" alt="Logo" class="brand-logo" />
-
-      <div class="user-display">
-        <transition name="fade" mode="out-in">
-          <span class="greeting-text" :key="greeting">{{ greeting }}</span>
-        </transition>
-      </div>
-    </header>
-
-    <!-- ─── Main Content ────────────────────────────────────── -->
-    <main class="content">
-      <div class="resources-header">
-        <div class="text-block">
-          <h1>Resources</h1>
-          <p class="resources-tagline">Tools, guides, and power-ups.</p>
+            <ChevronRight :size="16" aria-hidden="true" />
+          </button>
         </div>
+      </section>
 
-        <div class="upload-box">
-          <label class="upload-label">
-            Choose PDF
-            <input type="file" accept="application/pdf" @change="handleFileUpload" hidden />
-          </label>
-        </div>
-      </div>
+      <UploadQueue :items="uploadQueue" />
 
-      <div class="pdf-grid" v-if="pdfFiles.length">
-        <div class="pdf-card" v-for="(file, index) in pdfFiles" :key="index">
-          <div class="pdf-info">
-            <p class="pdf-name">📄 {{ file.name }}</p>
-          </div>
-          <div class="pdf-actions">
-            <a :href="file.url" target="_blank" class="action-btn">View</a>
-            <a :href="file.url" :download="file.name" class="action-btn">Download</a>
-            <button class="action-btn delete-btn" @click="deleteFile(index)">Delete</button>
-          </div>
+      <section
+        v-if="finishedUploadIds.length"
+        class="assign-prompt"
+        aria-label="Assign uploaded PDFs to a course"
+      >
+        <div>
+          <strong>Uploads complete</strong><span>Optionally assign the new PDFs to a course.</span>
         </div>
-      </div>
+        <CourseSelect
+          v-model="assignCourseId"
+          :courses="courses"
+          id="uploaded-course-select"
+          label="Assign to course"
+        />
+        <AppButton
+          variant="secondary"
+          :disabled="assignCourseId === null"
+          @click="assignFinishedUploads"
+          >Assign</AppButton
+        >
+        <AppButton variant="ghost" @click="finishedUploadIds = []">Skip</AppButton>
+      </section>
+
+      <section v-if="selectedIds.length" class="bulk-actions" aria-label="Bulk actions">
+        <strong>{{ selectedIds.length }} selected</strong>
+        <AppButton variant="danger" @click="requestBulkDelete"
+          ><Trash2 :size="16" /> Delete</AppButton
+        >
+        <AppButton variant="secondary" @click="downloadSelected"
+          ><Download :size="16" /> Download</AppButton
+        >
+        <CourseSelect
+          v-model="bulkCourseId"
+          :courses="courses"
+          id="bulk-course-select"
+          label="Assign to course"
+        />
+        <AppButton variant="secondary" :disabled="bulkCourseId === null" @click="assignSelected"
+          >Assign</AppButton
+        >
+        <AppButton variant="ghost" @click="selectedIds = []">Clear</AppButton>
+      </section>
+
+      <section v-if="resources.length === 0" class="resource-empty resource-empty--drop">
+        <div class="resource-empty__icon"><FileUp :size="30" aria-hidden="true" /></div>
+        <h2>Drop your first PDF here</h2>
+        <p>Keep readings, lecture notes and reference documents together in your browser.</p>
+        <AppButton @click="openFilePicker"
+          ><Upload :size="17" aria-hidden="true" /> Upload a PDF</AppButton
+        >
+      </section>
+      <section v-else-if="visibleResources.length === 0" class="resource-empty">
+        <AppEmptyState
+          :title="searchQuery ? 'No matching files' : 'No PDFs in this filter'"
+          :description="
+            searchQuery
+              ? 'Try another file name or clear the search.'
+              : 'Upload a PDF and link it to this course.'
+          "
+        >
+          <template #icon><SearchX :size="23" aria-hidden="true" /></template>
+          <template #action>
+            <AppButton v-if="searchQuery" variant="secondary" @click="searchQuery = ''"
+              >Clear search</AppButton
+            >
+            <AppButton v-else @click="openFilePicker">Upload for this course</AppButton>
+          </template>
+        </AppEmptyState>
+      </section>
+      <section v-else class="resource-library" aria-label="PDF library">
+        <p class="resource-count">
+          {{ visibleResources.length }} {{ visibleResources.length === 1 ? 'PDF' : 'PDFs' }}
+        </p>
+        <TransitionGroup
+          v-if="view === 'grid'"
+          name="resource-item"
+          tag="div"
+          class="resource-grid"
+        >
+          <ResourceCard
+            v-for="resource in visibleResources"
+            :key="resource.id"
+            :data-resource-id="resource.id"
+            :resource="resource"
+            :course="courseFor(resource)"
+            :selected="selectedIds.includes(resource.id)"
+            :selection-mode="selectionMode"
+            :query="searchQuery"
+            :editing="editingId === resource.id"
+            :draft="renameDraft"
+            @open="openReader(resource)"
+            @star="toggleStar(resource)"
+            @rename="startRename(resource)"
+            @delete="requestDelete(resource)"
+            @select="toggleSelected(resource.id)"
+            @update:draft="renameDraft = $event"
+            @save-name="saveRename(resource)"
+            @cancel-name="cancelRename"
+          />
+        </TransitionGroup>
+        <TransitionGroup v-else name="resource-item" tag="div" class="resource-list">
+          <ResourceRow
+            v-for="resource in visibleResources"
+            :key="resource.id"
+            :data-resource-id="resource.id"
+            :resource="resource"
+            :course="courseFor(resource)"
+            :selected="selectedIds.includes(resource.id)"
+            :selection-mode="selectionMode"
+            :query="searchQuery"
+            :editing="editingId === resource.id"
+            :draft="renameDraft"
+            @open="openReader(resource)"
+            @star="toggleStar(resource)"
+            @rename="startRename(resource)"
+            @delete="requestDelete(resource)"
+            @select="toggleSelected(resource.id)"
+            @update:draft="renameDraft = $event"
+            @save-name="saveRename(resource)"
+            @cancel-name="cancelRename"
+          />
+        </TransitionGroup>
+      </section>
+
+      <input
+        ref="fileInput"
+        class="sr-only"
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+        aria-label="Choose PDF files"
+        @change="handleFileSelection"
+      />
+      <p v-if="pageError" class="resource-error" role="alert">{{ pageError }}</p>
+      <Transition name="resource-toast">
+        <div v-if="toastMessage" class="resource-toast" role="status" aria-live="polite">
+          <span>{{ toastMessage }}</span>
+          <AppButton
+            variant="ghost"
+            icon-only
+            aria-label="Dismiss notification"
+            @click="toastMessage = ''"
+            ><X :size="17"
+          /></AppButton>
+        </div>
+      </Transition>
+
+      <AppModal
+        :open="deleteDialogOpen"
+        :title="bulkDeleteIds.length ? `Delete ${bulkDeleteIds.length} PDFs?` : 'Delete this PDF?'"
+        :description="deleteDescription"
+        @close="deleteDialogOpen = false"
+      >
+        <template #footer>
+          <AppButton variant="secondary" @click="deleteDialogOpen = false"
+            >Keep file{{ bulkDeleteIds.length ? 's' : '' }}</AppButton
+          >
+          <AppButton variant="danger" :loading="isDeleting" @click="confirmDelete"
+            >Delete{{ bulkDeleteIds.length ? ' PDFs' : ' PDF' }}</AppButton
+          >
+        </template>
+      </AppModal>
+      <ResourceReader
+        :resource="readerResource"
+        :course="readerResource ? courseFor(readerResource) : undefined"
+        :notes="readerNotes"
+        :pdf-url="readerUrl"
+        :error="readerError"
+        :can-previous="readerIndex > 0"
+        :can-next="readerIndex >= 0 && readerIndex < visibleResources.length - 1"
+        @close="closeReader"
+        @previous="moveReader(-1)"
+        @next="moveReader(1)"
+        @star="readerResource && toggleStar(readerResource)"
+        @delete="readerResource && requestDelete(readerResource)"
+      />
+      <UploadDropOverlay :visible="isDragging" />
     </main>
-  </div>
+  </AppShell>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  ChevronRight,
+  Download,
+  FileText,
+  FileUp,
+  LayoutGrid,
+  List,
+  SearchX,
+  Trash2,
+  Upload,
+  X,
+} from '@lucide/vue'
+import AppShell from '@/components/AppShell.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppEmptyState from '@/components/ui/EmptyState.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import AppPageHeader from '@/components/ui/AppPageHeader.vue'
+import SearchField from '@/components/ui/SearchField.vue'
+import CourseSelect from '@/components/resources/CourseSelect.vue'
+import ResourceCard from '@/components/resources/ResourceCard.vue'
+import ResourceReader from '@/components/resources/ResourceReader.vue'
+import ResourceRow from '@/components/resources/ResourceRow.vue'
+import StorageMeter from '@/components/resources/StorageMeter.vue'
+import UploadDropOverlay from '@/components/resources/UploadDropOverlay.vue'
+import UploadQueue, { type UploadQueueItem } from '@/components/resources/UploadQueue.vue'
+import { useResources, type ResourceFilter } from '@/composables/useResources'
+import { localData, type Course, type Note, type Resource } from '@/services/localData'
 
+const route = useRoute()
 const router = useRouter()
-const isSidebarOpen = ref(localStorage.getItem('isSidebarOpen') === 'true')
+const {
+  items: resources,
+  query: searchQuery,
+  filter,
+  sort,
+  selectedIds,
+  view,
+  storageUsage,
+  visibleResources,
+  refresh,
+  canStore,
+  saveFile,
+} = useResources()
+const courses = ref<Course[]>([])
+const notes = ref<Note[]>([])
+const fileInput = ref<HTMLInputElement | null>(null)
+const searchComponent = ref<InstanceType<typeof SearchField> | null>(null)
+const isDragging = ref(false)
+const dragDepth = ref(0)
+const uploadQueue = ref<UploadQueueItem[]>([])
+const finishedUploadIds = ref<number[]>([])
+const assignCourseId = ref<number | null>(null)
+const bulkCourseId = ref<number | null>(null)
+const selectionMode = ref(false)
+const editingId = ref<number | null>(null)
+const renameDraft = ref('')
+const pageError = ref('')
+const toastMessage = ref('')
+const deleteDialogOpen = ref(false)
+const isDeleting = ref(false)
+const selectedForDelete = ref<number[]>([])
+const bulkDeleteIds = ref<number[]>([])
+const readerId = ref<number | null>(null)
+const readerUrl = ref('')
+const readerError = ref('')
+let previousFocus: HTMLElement | null = null
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+let uploadSequence = 0
 
-watch(isSidebarOpen, (newVal) => {
-  localStorage.setItem('isSidebarOpen', newVal.toString())
+const filterChips: { label: string; value: ResourceFilter }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Starred', value: 'starred' },
+  { label: 'Recent', value: 'recent' },
+]
+const recentlyOpened = computed(() =>
+  [...resources.value]
+    .filter((resource) => Number.isFinite(Date.parse(resource.lastOpenedAt ?? '')))
+    .sort((a, b) => timestamp(b.lastOpenedAt) - timestamp(a.lastOpenedAt))
+    .slice(0, 3),
+)
+const readerResource = computed(
+  () => resources.value.find((resource) => resource.id === readerId.value) ?? null,
+)
+const readerIndex = computed(() =>
+  visibleResources.value.findIndex((resource) => resource.id === readerId.value),
+)
+const readerNotes = computed(() => {
+  const courseId = readerResource.value?.courseId
+  if (!courseId) return []
+  return notes.value.filter((note) => note.courseId === courseId)
+})
+const deleteDescription = computed(() => {
+  if (bulkDeleteIds.value.length)
+    return `${bulkDeleteIds.value.length} selected PDFs will be removed from this browser.`
+  const resource = resources.value.find((item) => item.id === selectedForDelete.value[0])
+  return `“${resource?.name ?? 'This file'}” will be removed from this browser.`
 })
 
-function toggleSidebar() {
-  isSidebarOpen.value = !isSidebarOpen.value
+function courseFor(resource: Resource) {
+  return courses.value.find((course) => course.id === resource.courseId)
 }
 
-function confirmLogout() {
-  if (confirm('Are you sure you want to log out?')) {
-    router.push('/login')
-  }
+function timestamp(value?: string) {
+  const parsed = Date.parse(value ?? '')
+  return Number.isFinite(parsed) ? parsed : 0
 }
 
-interface PDFFile {
-  id?: number
-  name: string
-  url: string
-}
-
-const pdfFiles = ref<PDFFile[]>([])
-const FSM_URL = 'http://localhost:3000/resources'
-
-// ─── FSM Request Helper ───────────────────────────────
-async function sendFSMRequest(transition: string, data: any = {}) {
-  const res = await fetch(FSM_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transition, data }),
-  })
-  return await res.json()
-}
-
-// ─── 🚀 Fetch existing PDFs on mount ───────────────────
-onMounted(fetchPdfFiles)
-
-async function fetchPdfFiles() {
+function refreshData() {
   try {
-    const res = await sendFSMRequest('FETCH_RESOURCES')
-    pdfFiles.value = res.resources || []
+    refresh()
+    courses.value = localData.courses.list()
+    notes.value = localData.notes.list()
+    pageError.value = ''
   } catch (error) {
-    console.error('❌ FSM error fetching PDFs:', error)
+    pageError.value =
+      error instanceof Error ? error.message : 'Could not load PDFs from browser storage.'
+    console.error('Failed to load PDF library:', error)
   }
 }
 
-// ─── 📤 Upload and send PDF via FSM ─────────────────────
-async function handleFileUpload(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-
-  if (file && file.type === 'application/pdf') {
-    const reader = new FileReader()
-    reader.onload = async () => {
-      const base64Data = reader.result as string
-      const name = file.name
-
-      try {
-        await sendFSMRequest('ADD_RESOURCE', {
-          name,
-          data: base64Data,
-        })
-
-        await fetchPdfFiles()
-      } catch (error) {
-        console.error('❌ FSM error uploading PDF:', error)
-        alert('Failed to upload PDF.')
-      }
-    }
-
-    reader.readAsDataURL(file)
+function selectFilter(value: ResourceFilter) {
+  filter.value = value
+  const query = { ...route.query }
+  if (typeof value === 'number') {
+    query.course = String(value)
+    delete query.courseId
   } else {
-    alert('Only PDF files are allowed.')
+    delete query.course
+    delete query.courseId
+  }
+  void router.replace({ query })
+}
+
+function openFilePicker() {
+  fileInput.value?.click()
+}
+
+function handleFileSelection(event: Event) {
+  const input = event.target as HTMLInputElement
+  if (input.files?.length) void uploadFiles([...input.files])
+  input.value = ''
+}
+
+function hasPdfFiles(event: DragEvent) {
+  return Boolean(event.dataTransfer?.types.includes('Files'))
+}
+
+function handlePageDragEnter(event: DragEvent) {
+  event.preventDefault()
+  if (!hasPdfFiles(event)) return
+  dragDepth.value += 1
+  isDragging.value = true
+}
+
+function handlePageDragOver(event: DragEvent) {
+  if (hasPdfFiles(event)) {
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
   }
 }
 
-// ─── 🗑 Delete PDF via FSM ────────────────────────────────
-async function deleteFile(index: number) {
-  const file = pdfFiles.value[index]
-  if (!file.id) return
+function handlePageDragLeave() {
+  dragDepth.value = Math.max(0, dragDepth.value - 1)
+  if (dragDepth.value === 0) isDragging.value = false
+}
 
+function handlePageDrop(event: DragEvent) {
+  event.preventDefault()
+  dragDepth.value = 0
+  isDragging.value = false
+  if (event.dataTransfer?.files.length) void uploadFiles([...event.dataTransfer.files])
+}
+
+function readFile(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('The selected PDF could not be read.'))
+        return
+      }
+      resolve(reader.result)
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('The selected PDF could not be read.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function uploadFiles(files: File[]) {
+  const validFiles = files.filter(
+    (file) =>
+      file.name.toLocaleLowerCase().endsWith('.pdf') &&
+      (!file.type || file.type === 'application/pdf'),
+  )
+  const invalidFiles = files.filter((file) => !validFiles.includes(file))
+  const currentQueue: UploadQueueItem[] = invalidFiles.map((file) => ({
+    id: `upload-${uploadSequence++}`,
+    name: file.name,
+    state: 'error',
+    error: 'Choose a PDF file with a .pdf extension.',
+  }))
+  const addedIds: number[] = []
+  for (const file of validFiles) {
+    const item: UploadQueueItem = {
+      id: `upload-${uploadSequence++}`,
+      name: file.name,
+      state: 'reading',
+    }
+    currentQueue.push(item)
+    uploadQueue.value = [...currentQueue]
+    try {
+      const data = await readFile(file)
+      item.state = 'saving'
+      uploadQueue.value = [...currentQueue]
+      if (!canStore(data, file.name)) {
+        throw new Error('Not enough estimated browser storage. Delete large PDFs to make room.')
+      }
+      const courseId = typeof route.query.course === 'string' ? Number(route.query.course) : null
+      const resource = saveFile(
+        file.name,
+        data,
+        courseId !== null && Number.isSafeInteger(courseId) && courseId > 0 ? courseId : null,
+        file.size,
+      )
+      item.state = 'done'
+      addedIds.push(resource.id)
+    } catch (error) {
+      item.state = 'error'
+      item.error = isQuotaExceeded(error)
+        ? 'Browser storage is full. Delete large PDFs and try again.'
+        : error instanceof Error
+          ? error.message
+          : 'Could not save this PDF.'
+      console.error(`Failed to save resource ${file.name}:`, error)
+    }
+    uploadQueue.value = [...currentQueue]
+    refreshData()
+  }
+  uploadQueue.value = [...currentQueue]
+  finishedUploadIds.value = addedIds
+  if (addedIds.length)
+    showToast(`${addedIds.length} PDF${addedIds.length === 1 ? '' : 's'} uploaded`)
+}
+
+function toggleStar(resource: Resource) {
   try {
-    await sendFSMRequest('DELETE_RESOURCE', { id: file.id })
-    await fetchPdfFiles()
+    localData.resources.update(resource.id, { starred: !resource.starred })
+    refreshData()
+    showToast(resource.starred ? 'Removed from starred' : 'Added to starred')
   } catch (error) {
-    console.error('❌ FSM error deleting PDF:', error)
-    alert('Failed to delete file.')
+    showError(error, 'Could not update this PDF.')
   }
 }
 
-//USER DISPLAY
-const greetings = [
-  'Hi there!',
-  'Hola!',
-  'Bonjour!',
-  'Hallo!',
-  'Ciao!',
-  'Olá!',
-  'नमस्ते!',
-  '你好!',
-  'Salam!',
-]
+function startRename(resource: Resource) {
+  editingId.value = resource.id
+  renameDraft.value = resource.name.replace(/\.pdf$/i, '')
+  void nextTick(() =>
+    document
+      .getElementById(
+        view.value === 'grid' ? 'resource-card-rename' : `resource-row-rename-${resource.id}`,
+      )
+      ?.focus(),
+  )
+}
 
-const greeting = ref(greetings[0])
-let index = 0
+function saveRename(resource: Resource) {
+  const baseName = renameDraft.value.trim().replace(/\.pdf$/i, '')
+  if (!baseName) {
+    showToast('File name cannot be empty')
+    return
+  }
+  try {
+    localData.resources.update(resource.id, { name: `${baseName}.pdf` })
+    refreshData()
+    cancelRename()
+    showToast('PDF renamed')
+  } catch (error) {
+    showError(error, 'Could not rename this PDF.')
+  }
+}
 
+function cancelRename() {
+  editingId.value = null
+  renameDraft.value = ''
+}
+
+function toggleSelected(id: number) {
+  selectionMode.value = true
+  selectedIds.value = selectedIds.value.includes(id)
+    ? selectedIds.value.filter((selectedId) => selectedId !== id)
+    : [...selectedIds.value, id]
+}
+
+function requestDelete(resource: Resource) {
+  selectedForDelete.value = [resource.id]
+  bulkDeleteIds.value = []
+  deleteDialogOpen.value = true
+}
+
+function requestBulkDelete() {
+  selectedForDelete.value = []
+  bulkDeleteIds.value = [...selectedIds.value]
+  deleteDialogOpen.value = true
+}
+
+function confirmDelete() {
+  const ids = bulkDeleteIds.value.length ? bulkDeleteIds.value : selectedForDelete.value
+  if (!ids.length) return
+  isDeleting.value = true
+  try {
+    ids.forEach((id) => localData.resources.delete(id))
+    refreshData()
+    deleteDialogOpen.value = false
+    bulkDeleteIds.value = []
+    selectedForDelete.value = []
+    selectedIds.value = []
+    if (ids.includes(readerId.value ?? -1)) closeReader()
+    showToast(`${ids.length} PDF${ids.length === 1 ? '' : 's'} deleted`)
+  } catch (error) {
+    showError(error, 'Could not delete the selected PDFs.')
+  } finally {
+    isDeleting.value = false
+  }
+}
+
+function downloadSelected() {
+  for (const id of selectedIds.value) {
+    const resource = resources.value.find((item) => item.id === id)
+    if (!resource) continue
+    const link = document.createElement('a')
+    link.href = resource.url
+    link.download = resource.name
+    link.click()
+  }
+}
+
+function assignSelected() {
+  assignResources(selectedIds.value, bulkCourseId.value)
+  bulkCourseId.value = null
+}
+
+function assignFinishedUploads() {
+  assignResources(finishedUploadIds.value, assignCourseId.value)
+  finishedUploadIds.value = []
+  assignCourseId.value = null
+}
+
+function assignResources(ids: number[], courseId: number | null) {
+  try {
+    ids.forEach((id) => localData.resources.update(id, { courseId: courseId ?? undefined }))
+    refreshData()
+    showToast('Course assignment saved')
+  } catch (error) {
+    showError(error, 'Could not assign these PDFs to a course.')
+  }
+}
+
+async function openReader(resource: Resource) {
+  if (!readerId.value) {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  readerId.value = resource.id
+  readerError.value = ''
+  if (readerUrl.value) URL.revokeObjectURL(readerUrl.value)
+  readerUrl.value = ''
+  try {
+    const response = await fetch(resource.data)
+    if (!response.ok) throw new Error('The saved PDF data could not be read.')
+    const blob = await response.blob()
+    if (blob.type !== 'application/pdf' || blob.size === 0) {
+      throw new Error('This file is empty or is not a readable PDF.')
+    }
+    const signature = new Uint8Array(await blob.slice(0, 1024).arrayBuffer())
+    const header = new TextDecoder().decode(signature)
+    if (!header.includes('%PDF-'))
+      throw new Error('This file does not contain a valid PDF document.')
+    readerUrl.value = URL.createObjectURL(blob)
+    localData.resources.update(resource.id, { lastOpenedAt: new Date().toISOString() })
+    refreshData()
+    await router.replace({ query: { ...route.query, file: String(resource.id) } })
+  } catch (error) {
+    readerError.value = error instanceof Error ? error.message : 'This PDF could not be opened.'
+    console.error(`Could not open resource ${resource.name}:`, error)
+  }
+}
+
+function moveReader(delta: number) {
+  const next = visibleResources.value[readerIndex.value + delta]
+  if (next) void openReader(next)
+}
+
+function closeReader() {
+  readerId.value = null
+  readerError.value = ''
+  if (readerUrl.value) URL.revokeObjectURL(readerUrl.value)
+  readerUrl.value = ''
+  if (route.query.file) {
+    const query = { ...route.query }
+    delete query.file
+    void router.replace({ query })
+  }
+  void nextTick(() => previousFocus?.focus())
+}
+
+function showToast(message: string) {
+  clearTimeout(toastTimer)
+  toastMessage.value = message
+  toastTimer = setTimeout(() => (toastMessage.value = ''), 3500)
+}
+
+function showError(error: unknown, fallback: string) {
+  pageError.value = error instanceof Error ? error.message : fallback
+  console.error(fallback, error)
+}
+
+function isQuotaExceeded(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    error.name === 'QuotaExceededError'
+  )
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  )
+}
+
+function handleGlobalKeydown(event: KeyboardEvent) {
+  if (
+    readerId.value ||
+    isTypingTarget(event.target) ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return
+  if (event.key.toLocaleLowerCase() === 'u') {
+    event.preventDefault()
+    openFilePicker()
+  } else if (event.key === '/') {
+    event.preventDefault()
+    searchComponent.value?.$el?.querySelector('input')?.focus()
+  } else if (event.key.startsWith('Arrow')) {
+    const currentItem = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(
+      '[data-resource-id]',
+    )
+    const currentId = Number(currentItem?.dataset.resourceId)
+    const index = visibleResources.value.findIndex((resource) => resource.id === currentId)
+    const nextIndex =
+      event.key === 'ArrowDown' || event.key === 'ArrowRight'
+        ? Math.min(visibleResources.value.length - 1, index < 0 ? 0 : index + 1)
+        : Math.max(0, index < 0 ? 0 : index - 1)
+    const next = visibleResources.value[nextIndex]
+    const container = document.querySelector<HTMLElement>(`[data-resource-id="${next?.id}"]`)
+    container?.querySelector<HTMLElement>('[data-open-file]')?.focus()
+    event.preventDefault()
+  }
+}
+
+function syncRoute() {
+  const value = route.query.course ?? route.query.courseId
+  const courseId = Number(value)
+  filter.value = Number.isSafeInteger(courseId) && courseId > 0 ? courseId : 'all'
+  const fileId = Number(route.query.file)
+  if (
+    Number.isSafeInteger(fileId) &&
+    fileId > 0 &&
+    resources.value.some((resource) => resource.id === fileId) &&
+    readerId.value !== fileId
+  ) {
+    const resource = resources.value.find((item) => item.id === fileId)
+    if (resource) void openReader(resource)
+  }
+  if (route.query.upload === '1' && !uploadPickerOpened.value) {
+    uploadPickerOpened.value = true
+    void nextTick(openFilePicker)
+  }
+}
+const uploadPickerOpened = ref(false)
+
+watch(
+  () => [
+    route.query.course,
+    route.query.courseId,
+    route.query.file,
+    route.query.upload,
+    resources.value.length,
+  ],
+  syncRoute,
+)
 onMounted(() => {
-  setInterval(() => {
-    index = (index + 1) % greetings.length
-    greeting.value = greetings[index]
-  }, 2000) // change greeting every 2 seconds
+  refreshData()
+  const savedView = localStorage.getItem('hmns:resources:view')
+  if (savedView === 'grid' || savedView === 'list') view.value = savedView
+  syncRoute()
+  window.addEventListener('keydown', handleGlobalKeydown)
+  window.addEventListener('dragenter', handlePageDragEnter)
+  window.addEventListener('dragover', handlePageDragOver)
+  window.addEventListener('dragleave', handlePageDragLeave)
+  window.addEventListener('drop', handlePageDrop)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown)
+  window.removeEventListener('dragenter', handlePageDragEnter)
+  window.removeEventListener('dragover', handlePageDragOver)
+  window.removeEventListener('dragleave', handlePageDragLeave)
+  window.removeEventListener('drop', handlePageDrop)
+  clearTimeout(toastTimer)
+  if (readerUrl.value) URL.revokeObjectURL(readerUrl.value)
 })
 </script>
 
 <style scoped>
-.pdf-actions {
+.resources-page {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-  margin-top: auto;
+  width: 100%;
+  min-width: 0;
+  gap: var(--space-5);
+  padding-bottom: var(--space-8);
 }
-
-.action-btn {
-  font-family: 'Poppins', sans-serif;
-  padding: 0.4rem 0.5rem;
-  font-size: 0.8rem;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: white;
-  text-align: center;
-  text-decoration: none;
-  border: none;
-  border-radius: 6px;
-  font-weight: 600;
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
-  cursor: pointer;
-  transition: background 0.3s ease;
-}
-
-.action-btn:hover {
-  background: #003092;
-}
-
-.delete-btn {
-  background: linear-gradient(45deg, #d9534f, #c9302c, #a94442);
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
-}
-
-.delete-btn:hover {
-  background: #a94442;
-}
-
-.pdf-grid {
+.resource-toolbar {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 1.5rem;
-  margin-top: 2rem;
-  width: 100%;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
-
-.pdf-card {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  padding: 1rem;
+.resource-search {
+  width: min(100%, 30rem);
+}
+.resource-filters,
+.resource-toolbar__controls,
+.resource-view-switch,
+.bulk-actions {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  transition: transform 0.2s ease;
-}
-
-.pdf-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-}
-
-.pdf-name {
-  font-weight: 600;
-  font-size: 0.95rem;
-  color: #333;
-  margin-bottom: 0.5rem;
-  word-break: break-word;
-}
-
-.download-btn {
-  font-family: 'Poppins', sans-serif;
-  margin-top: auto;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.85rem;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: white;
-  text-align: center;
-  text-decoration: none;
-  border-radius: 6px;
-  font-weight: 600;
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
-}
-
-.download-btn:hover {
-  background: #003092;
-}
-
-.resources-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
   flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.upload-box {
-  display: flex;
   align-items: center;
-  margin-top: 0.5rem;
+  gap: var(--space-2);
 }
-
-.upload-label {
-  padding: 0.5rem 1rem;
-  font-weight: 600;
-  border-radius: 6px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: white;
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
-}
-
-.upload-label:hover {
-  background: #003092;
-}
-
-.pdf-list {
-  margin-top: 1.5rem;
-  list-style-type: none;
-  padding: 0;
-}
-
-.pdf-list li {
-  margin-bottom: 0.5rem;
-}
-
-.pdf-list a {
-  color: #176bb4;
-  text-decoration: underline;
-  font-weight: 500;
-}
-
-.nav-btn.active {
-  background-color: #176bb4;
-  color: white;
-}
-
-.nav-btn.active .icon,
-.nav-btn.active .icon2,
-.nav-btn.active .icon3,
-.nav-btn.active .icon4,
-.nav-btn.active .icon5,
-.nav-btn.active .icon6,
-.nav-btn.active .icon7,
-.nav-btn.active .icon8 {
-  filter: brightness(0) invert(1);
-}
-
-.dashboard-link.active {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.assignments-link.active {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.schedule-link.active {
-  background-color: #f69513;
-  color: #ffffff;
-}
-
-.chats-link:active {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.resources-link:active {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.notes-link:active {
-  background-color: #f69513;
-  color: #ffffff;
-}
-
-.courses-link:active {
-  background-color: #003092;
-  color: #ffffff;
-}
-
-.settings-link:active {
-  background-color: #176bb4;
-  color: #ffffff;
-}
-
-.user-display {
-  font-family: 'Poppins', sans-serif;
-  font-weight: 600;
-  border-radius: 20px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: white;
-  background-size: 300% 300%;
-  animation: gradientMove 8s ease-in-out infinite;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 35px; /* Fixed height */
-  position: relative;
-  min-width: 80px; /* Ensures it doesn't shrink as greetings change */
-  overflow: hidden;
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.6s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.sidebar-logout {
-  margin-top: 10rem; /* pushes logout to the bottom of the column */
-  margin-bottom: 2rem; /* adjusts how far from the bottom it sits */
-  margin-left: 1rem;
-  margin-right: 1rem;
-  padding: 0.9rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  border: none;
-  border-radius: 4px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: #ffffff;
-  animation: color 8s ease-in-out infinite;
-  background-size: 200% 200%;
+.resource-filters button {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  display: left;
-  align-items: center;
-  gap: 0.5rem;
 }
-
-.sidebar-logout:hover {
-  background: #ffffff;
-  color: #003092;
+.resource-filters button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
-
-.dashboard {
-  margin-top: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  overflow-x: hidden;
+.resource-toolbar__controls {
+  justify-content: flex-end;
 }
-
-/* Sidebar */
-.sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 210px;
-  height: 100vh;
-  padding: 60px 1rem 0;
-  background: #fff;
-  color: #fff;
-  border-right: 1px solid #808080;
-  transform: translateX(-100%);
-  transition: transform 0.3s ease;
-  z-index: 900;
-  display: flex;
-  flex-direction: column;
+.resource-toolbar__controls .ui-field {
+  width: auto;
+  min-width: 10rem;
 }
-.sidebar.open {
-  transform: translateX(0);
+.resource-view-switch {
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
 }
-.nav ul {
-  list-style: none;
-  padding: 0;
+.resource-view-switch button {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.resource-view-switch button[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.continue-strip,
+.assign-prompt,
+.bulk-actions {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.continue-strip__heading {
+  margin-bottom: var(--space-3);
+}
+.continue-strip h2,
+.continue-strip p {
   margin: 0;
 }
-.nav li {
-  margin-bottom: 0.5rem;
+.continue-strip h2 {
+  font-size: var(--text-h3);
 }
-.nav a {
-  color: #727272;
-  background: #fff;
-  text-decoration: none;
-  font-weight: 550;
-  font-family: 'Poppins', sans-serif;
-  padding: 0.5rem 0.2rem;
+.continue-strip p {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
 }
-
-.dashboard-link:hover {
-  background: #003092;
-  color: #fff;
+.continue-strip__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2);
 }
-.assignments-link:hover {
-  background: #176bb4;
-  color: #fff;
-}
-.schedule-link:hover {
-  background: #f69513;
-  color: #fff;
-}
-.chats-link:hover {
-  background: #003092;
-  color: #fff;
-}
-.resources-link:hover {
-  background: #176bb4;
-  color: #fff;
-}
-.notes-link:hover {
-  background: #f69513;
-  color: #fff;
-}
-.courses-link:hover {
-  background: #003092;
-  color: #fff;
-}
-.settings-link:hover {
-  background: #176bb4;
-  color: #fff;
-}
-
-/* Top Bar */
-.top-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 98%;
-  height: 50px;
-  padding: 0 1.1rem;
+.continue-strip__item {
   display: flex;
-  justify-content: space-between;
+  min-width: 0;
   align-items: center;
-  background: #fff;
-  border-bottom: 1px solid #808080;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-}
-
-.sidebar-toggle {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0.5rem;
-}
-.bar {
-  width: 24px;
-  height: 3px;
-  border-radius: 2px;
-}
-.bar1 {
-  background: #003092;
-}
-.bar2 {
-  background: #176bb4;
-}
-.bar3 {
-  background: #f69513;
-}
-
-.logout-btn {
-  margin-top: 12.4rem;
-  padding: 0.5rem 1.1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  border: none;
-  border-radius: 4px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  color: #fff;
-  animation: color 8s ease-in-out infinite;
-  background-size: 200% 200%;
-  cursor: pointer;
-}
-@keyframes color {
-  0% {
-    background-position: 0 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0 50%;
-  }
-}
-.logout-btn:hover {
-  background: #fff;
-  color: #003092;
-}
-
-/* Main Content */
-.content {
-  flex: 1;
-  display: flex;
-  flex-direction: column; /* stack items downward */
-  justify-content: flex-start; /* start at top */
-  align-items: flex-start; /* flush left */
-  padding: 30px 3rem 0rem; /* keep top padding for the fixed bar */
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
   text-align: left;
-  transition: margin-left 0.3s ease;
+  cursor: pointer;
 }
-
-.resources-tagline {
-  margin-top: -1.5rem;
-  font-size: 1rem;
-  font-weight: 700;
-  font-family: 'Poppins', sans-serif;
-  letter-spacing: 0.3px;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  background-size: 200% 200%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: gradientMove 5s ease-in-out infinite;
+.continue-strip__icon {
+  color: var(--color-accent);
 }
-
-.sidebar-open .content {
-  margin-left: 200px;
+.continue-strip__item > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  flex: 1;
 }
-
-/* Typography */
-span,
-.brand {
-  font-family: 'Poppins', sans-serif;
+.continue-strip__item strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-h1,
-h2,
-h3 {
-  font-family: 'Poppins', sans-serif;
-  font-weight: 200;
+.continue-strip__item small {
+  color: var(--color-text-muted);
 }
-p,
-label,
-input,
-button {
-  font-family: 'Roboto', sans-serif;
+.assign-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
-
-/* Sidebar buttons */
-.nav-btn {
+.assign-prompt > div {
+  display: grid;
+  flex: 1;
+  min-width: 12rem;
+}
+.assign-prompt > div span {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.assign-prompt :deep(.ui-form-field) {
+  min-width: 13rem;
+}
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.bulk-actions > strong {
+  margin-right: auto;
+}
+.bulk-actions :deep(.ui-form-field) {
+  min-width: 12rem;
+}
+.resource-count {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+}
+.resource-list {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.resource-empty {
+  display: grid;
+  min-height: 18rem;
+  place-items: center;
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: center;
+}
+.resource-empty--drop {
+  align-content: center;
+  gap: var(--space-3);
+  border: 2px dashed var(--color-border-strong);
+}
+.resource-empty__icon {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.resource-empty h2,
+.resource-empty p {
+  margin: 0;
+}
+.resource-empty h2 {
+  color: var(--color-text);
+  font-size: var(--text-h2);
+}
+.resource-empty p {
+  max-width: 32rem;
+  color: var(--color-text-muted);
+}
+.resource-item-enter-active,
+.resource-item-leave-active,
+.resource-item-move {
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+.resource-item-enter-from,
+.resource-item-leave-to {
+  transform: translateY(var(--space-2));
+  opacity: 0;
+}
+.resource-item-leave-active {
+  position: absolute;
+}
+.resource-error {
+  margin: 0;
+  color: var(--color-danger);
+}
+.resource-toast {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 90;
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  padding: 0.55rem 0.5rem;
-  border-radius: 4px;
-  text-decoration: none;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-popover);
+}
+.resource-toast-enter-active,
+.resource-toast-leave-active {
   transition:
-    background 0.25s ease,
-    color 0.25s ease;
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
 }
-
-.icon {
-  width: 17px;
-  height: 17px;
+.resource-toast-enter-from,
+.resource-toast-leave-to {
+  transform: translateY(var(--space-2));
+  opacity: 0;
 }
-.icon2 {
-  width: 20px;
-  height: 21px;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
-.icon3 {
-  width: 20px;
-  height: 22px;
+.resources-page :focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
 }
-.icon4 {
-  width: 19px;
-  height: 16px;
-}
-.icon5 {
-  width: 17px;
-  height: 16px;
-}
-.icon6 {
-  width: 20px;
-  height: 19px;
-}
-.icon7 {
-  width: 20px;
-  height: 19px;
-}
-.icon8 {
-  width: 18px;
-  height: 18px;
-}
-
-.nav-btn:hover .icon,
-.nav-btn:hover .icon2,
-.nav-btn:hover .icon3,
-.nav-btn:hover .icon4,
-.nav-btn:hover .icon5,
-.nav-btn:hover .icon6,
-.nav-btn:hover .icon7,
-.nav-btn:hover .icon8 {
-  filter: brightness(0) invert(1);
-  transition: filter 0.25s ease;
-}
-
-h1 {
-  font-size: 2rem;
-  font-weight: 700;
-  background: linear-gradient(45deg, #003092, #176bb4, #f69513);
-  background-size: 200% 200%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: gradientMove 5s ease-in-out infinite;
-}
-
-@keyframes gradientMove {
-  0% {
-    background-position: 0% 50%;
+@media (max-width: 63.99rem) {
+  .resource-toast {
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    justify-content: space-between;
   }
-  50% {
-    background-position: 100% 50%;
+}
+@media (max-width: 48rem) {
+  .resource-toolbar__controls {
+    justify-content: flex-start;
   }
-  100% {
-    background-position: 0% 50%;
+  .resource-toolbar__controls .ui-field {
+    flex: 1;
+  }
+  .resource-empty {
+    min-height: 14rem;
+    padding: var(--space-4);
+  }
+  .resource-empty h2 {
+    font-size: var(--text-h3);
+  }
+  .resource-toast {
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    justify-content: space-between;
+  }
+}
+@media (min-width: 80rem) {
+  .resource-toolbar {
+    grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .resource-search {
+    width: 100%;
+  }
+  .resource-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .resource-toolbar__controls {
+    flex-wrap: nowrap;
+  }
+  .resource-toolbar__controls .ui-field {
+    min-width: 8rem;
+  }
+}
+@media (pointer: coarse) and (max-width: 48rem) {
+  .upload-drop-overlay {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-item-enter-active,
+  .resource-item-leave-active,
+  .resource-item-move,
+  .resource-toast-enter-active,
+  .resource-toast-leave-active {
+    transition: none;
+  }
+  .resource-item-enter-from,
+  .resource-item-leave-to,
+  .resource-toast-enter-from,
+  .resource-toast-leave-to {
+    transform: none;
   }
 }
 </style>

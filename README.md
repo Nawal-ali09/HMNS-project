@@ -1,6 +1,16 @@
-# vue-xstate-final-project
+# HMNS — Student Learning Organizer
 
-This template should help get you started developing with Vue 3 in Vite.
+HMNS is a Vue 3 student workspace for organizing courses, assignments, schedules, notes, and PDF study resources. The public landing page is available at `/`; the application dashboard and tools are available after navigating to the app routes.
+
+## Local-only data
+
+The app runs without the API or MySQL servers. Accounts and app data are stored in the
+current browser's local storage and are not shared across browsers or devices. This is for
+local development only; browser-local sign-in is not a secure production authentication system.
+
+The current sign-in flow does not persist an authenticated session. As a result, the landing page
+currently shows public registration and sign-in calls to action rather than detecting an existing
+signed-in user.
 
 ## Recommended IDE Setup
 

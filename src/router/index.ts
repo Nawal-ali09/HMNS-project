@@ -1,56 +1,42 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LoginPage from '@/views/LoginPage.vue'
-import SignUpPage from '@/views/SignupPage.vue'
-import DashboardButton from '@/views/DashboardButton.vue'
-import Dashboard from '@/views/DashboardPage.vue'
-import AssignmentPage from '@/views/AssignmentPage.vue'
-import SchedulePage from '@/views/SchedulePage.vue'
-import ResourcesPage from '@/views/ResourcesPage.vue' // ← import at the top
-import NotesPage from '@/views/NotesPage.vue'
-import CoursesPage from '@/views/CoursesPage.vue'
-import SettingsPage from '@/views/SetttingsPage.vue'
+import LandingView from '@/views/LandingView.vue'
 
 const routes = [
-  { path: '/', redirect: '/login' },
-  { path: '/signup', component: SignUpPage },
-  { path: '/login', component: LoginPage },
-  { path: '/dashboard', component: Dashboard },
-  {
-    path: '/dashboard',
-    name: 'Dashboard',
-    component: DashboardButton, // ← swap in the new page
-  },
+  { path: '/', component: LandingView },
+  { path: '/signup', component: () => import('@/views/SignupPage.vue') },
+  { path: '/register', component: () => import('@/views/SignupPage.vue') },
+  { path: '/login', component: () => import('@/views/LoginPage.vue') },
+  { path: '/dashboard', name: 'Dashboard', component: () => import('@/views/DashboardPage.vue') },
   {
     path: '/assignments',
     name: 'Assignments',
-    component: AssignmentPage,
+    component: () => import('@/views/AssignmentPage.vue'),
   },
   {
     path: '/schedule',
     name: 'Schedule',
-    component: SchedulePage,
+    component: () => import('@/views/SchedulePage.vue'),
   },
   {
     path: '/resources',
     name: 'Resources',
-    component: ResourcesPage,
+    component: () => import('@/views/ResourcesPage.vue'),
   },
   {
     path: '/notes',
     name: 'Notes',
-    component: NotesPage,
+    component: () => import('@/views/NotesPage.vue'),
   },
   {
     path: '/courses',
     name: 'Courses',
-    component: CoursesPage,
+    component: () => import('@/views/CoursesPage.vue'),
   },
   {
     path: '/settings',
     name: 'Settings',
-    component: SettingsPage,
+    component: () => import('@/views/SettingsPage.vue'),
   },
-  { path: '/', redirect: '/login' },
 ]
 
 const router = createRouter({
@@ -58,4 +44,6 @@ const router = createRouter({
   routes,
 })
 
+// The current login flow does not persist a signed-in session, so public landing
+// routes stay unguarded. Add a redirect here when the app has a durable auth state.
 export default router
