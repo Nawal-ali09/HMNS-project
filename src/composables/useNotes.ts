@@ -243,10 +243,12 @@ export function useNotes(route: MaybeRef<RouteLocationNormalizedLoaded>, router:
   }
 
   function selectNote(id: number) {
-    if (draft.value?.id === id) return
-    flushSave(false)
-    if (saveState.value === 'error') return
     const currentRoute = toValue(route)
+    if (draft.value?.id === id && Number(currentRoute.query.note) === id) return
+    if (draft.value?.id !== id) {
+      flushSave(false)
+      if (saveState.value === 'error') return
+    }
     const query: LocationQueryRaw = { ...currentRoute.query, note: String(id) }
     delete query.create
     void router.replace({ path: currentRoute.path, query })

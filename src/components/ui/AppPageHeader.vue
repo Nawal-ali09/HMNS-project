@@ -26,7 +26,7 @@ defineProps<{ title: string; subtitle?: string }>()
   gap: var(--space-2);
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 48rem) {
   .ui-page-header {
     flex-direction: column;
   }

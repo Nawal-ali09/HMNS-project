@@ -2,8 +2,13 @@
   <header class="landing-nav">
     <div class="landing-container landing-nav__inner">
       <RouterLink class="landing-brand" to="/" aria-label="HMNS home">
-        <img src="/Admin Logo.png" alt="" />
-        <span>HMNS<small>Learning organizer</small></span>
+        <img src="/HNMS_Logo.png" alt="" class="landing-brand__logo landing-brand__logo--light" />
+        <img
+          src="/HMNS__White_Logo.png"
+          alt=""
+          class="landing-brand__logo landing-brand__logo--dark"
+        />
+        <img src="/HNMS_Icon.png" alt="" class="landing-brand__icon" />
       </RouterLink>
       <button
         class="landing-menu-toggle"
@@ -22,8 +27,9 @@
         aria-label="Main navigation"
       >
         <a href="#features" @click="menuOpen = false">Features</a>
+        <a href="#tour" @click="menuOpen = false">Tour</a>
         <a href="#themes" @click="menuOpen = false">Themes</a>
-        <a href="#how-it-works" @click="menuOpen = false">How it works</a>
+        <a href="#faq" @click="menuOpen = false">FAQ</a>
         <div class="landing-nav__actions">
           <RouterLink class="ui-button ui-button--ghost" to="/login" @click="menuOpen = false"
             >Sign in</RouterLink
@@ -35,6 +41,15 @@
           >
             {{ signedIn ? 'Open dashboard' : 'Get started' }}
           </RouterLink>
+          <button
+            class="landing-theme-toggle landing-theme-toggle--desktop"
+            type="button"
+            :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+            @click="emit('toggle-theme')"
+          >
+            <Sun v-if="theme === 'dark'" :size="17" aria-hidden="true" />
+            <Moon v-else :size="17" aria-hidden="true" />
+          </button>
         </div>
       </nav>
     </div>
@@ -44,8 +59,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Menu, X } from '@lucide/vue'
+import { Menu, Moon, Sun, X } from '@lucide/vue'
 
-defineProps<{ signedIn: boolean }>()
+defineProps<{ signedIn: boolean; theme: 'light' | 'dark' }>()
+const emit = defineEmits<{ 'toggle-theme': [] }>()
 const menuOpen = ref(false)
 </script>

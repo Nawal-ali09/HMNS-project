@@ -6,13 +6,36 @@ export interface Task extends Identified {
   text: string
   done: boolean
   createdAt: string
+  order?: number
+  sample?: boolean
+}
+
+export interface StudySession extends Identified {
+  date: string
+  minutes: number
+  courseId?: number
+  sample?: boolean
 }
 
 export interface Assignment extends Identified {
   title: string
   course: string
+  courseId?: number
   dueDate: string
   status: string
+  priority?: 'low' | 'medium' | 'high'
+  notes?: string
+  grade?: string
+  checklist?: AssignmentChecklistItem[]
+  completedAt?: string
+  order?: number
+  sample?: boolean
+}
+
+export interface AssignmentChecklistItem {
+  id: string
+  text: string
+  done: boolean
 }
 
 export type CourseColor =
@@ -36,7 +59,15 @@ export interface CalendarEvent extends Identified {
   start: string
   end: string
   course?: string
+  courseId?: number
+  personal?: boolean
   content?: string
+  color?: CourseColor
+  location?: string
+  notes?: string
+  repeat?: 'none' | 'daily' | 'weekly'
+  skippedDates?: string[]
+  sample?: boolean
 }
 
 export interface Resource extends Identified {
@@ -48,6 +79,7 @@ export interface Resource extends Identified {
   courseId?: number
   starred?: boolean
   lastOpenedAt?: string
+  sample?: boolean
 }
 
 export interface Note extends Identified {
@@ -57,6 +89,7 @@ export interface Note extends Identified {
   pinned?: boolean
   createdAt?: string
   updatedAt?: string
+  sample?: boolean
 }
 
 export interface Course extends Identified {
@@ -68,6 +101,7 @@ export interface Course extends Identified {
   emoji?: string
   color?: CourseColor
   meetings?: CourseMeeting[]
+  sample?: boolean
 }
 
 export type CourseStatus = 'active' | 'completed' | 'archived'
@@ -123,6 +157,25 @@ function validTimestamp(value?: string): value is string {
   return typeof value === 'string' && Number.isFinite(Date.parse(value))
 }
 
+function dateKeyLocal(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function localDate(value: Date | string) {
+  if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate())
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-').map(Number)
+    const date = new Date(year, month - 1, day)
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+      ? date
+      : null
+  }
+  const parsed = new Date(value)
+  return Number.isFinite(parsed.getTime())
+    ? new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate())
+    : null
+}
+
 function resourceDataSize(data: string) {
   const encoded = data.slice(data.indexOf(',') + 1)
   const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0
@@ -135,11 +188,81 @@ function isCourseStatus(value: unknown): value is CourseStatus {
 
 export const localData = {
   tasks: {
-    list: () => readList<Task>('tasks').sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    list: () => {
+      const tasks = readList<Task>('tasks')
+      if (!tasks.some((task) => task.order !== undefined))
+        return tasks.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      return tasks.sort(
+        (a, b) =>
+          (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
+          b.createdAt.localeCompare(a.createdAt),
+      )
+    },
     add: (text: string) =>
       addItem<Task>('tasks', { text, done: false, createdAt: new Date().toISOString() }),
+    addOrdered: (text: string, order: number) => {
+      const tasks = localData.tasks.list()
+      const normalized = tasks.map((task, index) => ({ ...task, order: task.order ?? index }))
+      if (normalized.length) writeList('tasks', normalized)
+      return addItem<Task>('tasks', {
+        text,
+        done: false,
+        createdAt: new Date().toISOString(),
+        order: Math.max(order, normalized.length),
+      })
+    },
     update: (id: number, done: boolean) => updateItem<Task>('tasks', id, { done }),
+    updateOrder: (id: number, order: number) => {
+      const tasks = localData.tasks.list()
+      const index = tasks.findIndex((task) => task.id === id)
+      if (index < 0) return undefined
+      const [moved] = tasks.splice(index, 1)
+      tasks.splice(Math.max(0, Math.min(order, tasks.length)), 0, moved)
+      const ordered = tasks.map((task, taskIndex) => ({ ...task, order: taskIndex }))
+      writeList('tasks', ordered)
+      return ordered.find((task) => task.id === id)
+    },
     delete: (id: number) => deleteItem<Task>('tasks', id),
+  },
+  studySessions: {
+    list: () =>
+      readList<StudySession>('studySessions').sort((a, b) => a.date.localeCompare(b.date)),
+    add: (session: Omit<StudySession, 'id'>) => addItem<StudySession>('studySessions', session),
+    listForRange: (start: Date | string, end: Date | string) => {
+      const startDate = localDate(start)
+      const endDate = localDate(end)
+      if (!startDate || !endDate || endDate <= startDate) return []
+      const startKey = dateKeyLocal(startDate)
+      const endKey = dateKeyLocal(endDate)
+      return localData.studySessions.list().filter((session) => {
+        const parsed = Date.parse(session.date)
+        if (!Number.isFinite(parsed)) return false
+        const key = dateKeyLocal(new Date(parsed))
+        return key >= startKey && key < endKey
+      })
+    },
+    minutesPerDayForWeek: (weekStart: Date | string) => {
+      const startDate = localDate(weekStart)
+      if (!startDate) return []
+      const sessions = localData.studySessions.listForRange(
+        startDate,
+        new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + 7),
+      )
+      return Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(
+          startDate.getFullYear(),
+          startDate.getMonth(),
+          startDate.getDate() + index,
+        )
+        const key = dateKeyLocal(date)
+        return {
+          date: key,
+          minutes: sessions
+            .filter((session) => dateKeyLocal(new Date(Date.parse(session.date))) === key)
+            .reduce((total, session) => total + session.minutes, 0),
+        }
+      })
+    },
   },
   assignments: {
     list: () =>

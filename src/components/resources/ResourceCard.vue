@@ -297,4 +297,10 @@ function formatBytes(bytes: number) {
     animation: none;
   }
 }
+@media (pointer: coarse) {
+  .resource-card__action-link {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
 </style>

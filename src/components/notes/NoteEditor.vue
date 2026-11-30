@@ -15,6 +15,7 @@
       class="note-editor__content"
       :value="note.content"
       aria-label="Note content"
+      enterkeyhint="enter"
       placeholder="Start writing…"
       rows="1"
       @input="handleInput"

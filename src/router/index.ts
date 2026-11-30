@@ -1,56 +1,41 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LoginPage from '@/views/LoginPage.vue'
-import SignUpPage from '@/views/SignupPage.vue'
-import DashboardButton from '@/views/DashboardButton.vue'
-import Dashboard from '@/views/DashboardPage.vue'
-import AssignmentPage from '@/views/AssignmentPage.vue'
-import SchedulePage from '@/views/SchedulePage.vue'
-import ResourcesPage from '@/views/ResourcesPage.vue' // ← import at the top
-import NotesPage from '@/views/NotesPage.vue'
-import CoursesPage from '@/views/CoursesPage.vue'
-import SettingsPage from '@/views/SettingsPage.vue'
 import LandingView from '@/views/LandingView.vue'
 
 const routes = [
   { path: '/', component: LandingView },
-  { path: '/signup', component: SignUpPage },
-  { path: '/register', component: SignUpPage },
-  { path: '/login', component: LoginPage },
-  { path: '/dashboard', component: Dashboard },
-  {
-    path: '/dashboard',
-    name: 'Dashboard',
-    component: DashboardButton, // ← swap in the new page
-  },
+  { path: '/signup', component: () => import('@/views/SignupPage.vue') },
+  { path: '/register', component: () => import('@/views/SignupPage.vue') },
+  { path: '/login', component: () => import('@/views/LoginPage.vue') },
+  { path: '/dashboard', name: 'Dashboard', component: () => import('@/views/DashboardPage.vue') },
   {
     path: '/assignments',
     name: 'Assignments',
-    component: AssignmentPage,
+    component: () => import('@/views/AssignmentPage.vue'),
   },
   {
     path: '/schedule',
     name: 'Schedule',
-    component: SchedulePage,
+    component: () => import('@/views/SchedulePage.vue'),
   },
   {
     path: '/resources',
     name: 'Resources',
-    component: ResourcesPage,
+    component: () => import('@/views/ResourcesPage.vue'),
   },
   {
     path: '/notes',
     name: 'Notes',
-    component: NotesPage,
+    component: () => import('@/views/NotesPage.vue'),
   },
   {
     path: '/courses',
     name: 'Courses',
-    component: CoursesPage,
+    component: () => import('@/views/CoursesPage.vue'),
   },
   {
     path: '/settings',
     name: 'Settings',
-    component: SettingsPage,
+    component: () => import('@/views/SettingsPage.vue'),
   },
 ]
 

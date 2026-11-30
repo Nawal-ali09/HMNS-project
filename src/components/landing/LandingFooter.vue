@@ -2,16 +2,24 @@
   <footer class="landing-footer">
     <div class="landing-container landing-footer__main">
       <RouterLink class="landing-brand" to="/" aria-label="HMNS home">
-        <img src="/Admin Logo.png" alt="" />
-        <span>HMNS<small>Learning organizer</small></span>
+        <img src="/HNMS_Logo.png" alt="" class="landing-brand__logo landing-brand__logo--light" />
+        <img
+          src="/HMNS__White_Logo.png"
+          alt=""
+          class="landing-brand__logo landing-brand__logo--dark"
+        />
       </RouterLink>
       <p>One place to bring your learning life together.</p>
       <nav aria-label="Footer navigation">
         <a href="#features">Features</a>
+        <a href="#tour">Tour</a>
         <a href="#themes">Themes</a>
-        <a href="#how-it-works">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a href="#landing-main">Back to top</a>
         <RouterLink to="/login">Sign in</RouterLink>
-        <RouterLink to="/register">Create account</RouterLink>
+        <RouterLink :to="signedIn ? '/dashboard' : '/register'">
+          {{ signedIn ? 'Open dashboard' : 'Get started' }}
+        </RouterLink>
       </nav>
     </div>
     <div class="landing-container landing-footer__bottom">
@@ -24,5 +32,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
+defineProps<{ signedIn: boolean }>()
 const year = new Date().getFullYear()
 </script>

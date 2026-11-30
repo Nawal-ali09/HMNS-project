@@ -31,6 +31,8 @@
                 v-model="email"
                 type="email"
                 autocomplete="email"
+                inputmode="email"
+                enterkeyhint="next"
                 required
                 placeholder="name@example.com"
               />
@@ -51,6 +53,7 @@
                 v-model="password"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="current-password"
+                enterkeyhint="go"
                 required
                 placeholder="Enter your password"
               />
@@ -153,7 +156,8 @@ function showForgotPassword() {
 }
 
 .login-page {
-  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(23rem, 44%) minmax(0, 56%);
   background: var(--color-surface);
@@ -433,6 +437,8 @@ function showForgotPassword() {
 
 .password-toggle {
   display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
   place-items: center;
   border: 0;
   padding: 0.25rem;
@@ -522,7 +528,7 @@ function showForgotPassword() {
   }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 63.99rem) {
   .login-page {
     grid-template-columns: 1fr;
   }
@@ -532,8 +538,13 @@ function showForgotPassword() {
   }
 
   .login-panel {
-    min-height: 100vh;
-    padding: max(2rem, env(safe-area-inset-top)) 1.25rem 2rem;
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding:
+      max(2rem, env(safe-area-inset-top))
+      max(1rem, env(safe-area-inset-left))
+      calc(2rem + env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-right));
   }
 
   .login-card {
@@ -555,7 +566,7 @@ function showForgotPassword() {
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 30rem) {
   .login-panel {
     align-items: start;
   }

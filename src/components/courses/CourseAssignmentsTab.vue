@@ -14,7 +14,12 @@
     <div v-if="assignments.length" class="course-linked-list">
       <article v-for="assignment in assignments" :key="assignment.id" class="course-assignment-row">
         <div>
-          <strong>{{ assignment.title }}</strong>
+          <RouterLink
+            :to="{ path: '/assignments', query: { assignment: String(assignment.id) } }"
+            class="course-assignment-row__link"
+          >
+            <strong>{{ assignment.title }}</strong>
+          </RouterLink>
           <span :class="{ 'is-overdue': isOverdue(assignment) }">
             Due {{ formatDate(assignment.dueDate) }}
             <template v-if="isOverdue(assignment)"> · overdue</template>
@@ -86,7 +91,13 @@ function toggleStatus(assignment: Assignment) {
   error.value = ''
   try {
     const status = assignment.status.toLowerCase() === 'pending' ? 'Submitted' : 'Pending'
-    const updated = localData.assignments.update(assignment.id, { ...assignment, status })
+    const updated = localData.assignments.update(assignment.id, {
+      ...assignment,
+      status,
+      completedAt:
+        status === 'Submitted' ? (assignment.completedAt ?? new Date().toISOString()) : undefined,
+      grade: undefined,
+    })
     if (!updated) throw new Error('This assignment is no longer available.')
     emit('changed')
   } catch (cause) {
@@ -95,3 +106,13 @@ function toggleStatus(assignment: Assignment) {
   }
 }
 </script>
+
+<style scoped>
+.course-assignment-row__link {
+  color: inherit;
+  text-decoration: none;
+}
+.course-assignment-row__link:hover {
+  color: var(--color-accent);
+}
+</style>

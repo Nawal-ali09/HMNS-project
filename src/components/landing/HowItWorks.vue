@@ -41,8 +41,8 @@ const steps = [
     icon: BookOpen,
   },
   {
-    title: 'Stay on top of deadlines',
-    description: 'Check your dashboard and take the next small step with confidence.',
+    title: 'Plan your week and study',
+    description: 'Use your schedule and focus timer to make room for the work ahead.',
     icon: ClipboardList,
   },
 ]

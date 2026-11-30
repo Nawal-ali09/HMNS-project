@@ -30,7 +30,7 @@
       </span>
       <span class="note-list-item__meta">
         <span v-if="course" class="note-course-badge" :title="course.title">
-          <span aria-hidden="true">{{ course.emoji || '📚' }}</span>
+          <CourseIcon :emoji="course.emoji" :size="14" />
           {{ course.title }}
         </span>
         <span>{{ relativeTime(note.updatedAt || note.createdAt) }}</span>
@@ -65,6 +65,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Pin, Trash2 } from '@lucide/vue'
+import CourseIcon from '@/components/courses/CourseIcon.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import type { Course, Note } from '@/services/localData'
 

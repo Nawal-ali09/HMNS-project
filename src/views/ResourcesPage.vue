@@ -338,22 +338,11 @@ let previousFocus: HTMLElement | null = null
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 let uploadSequence = 0
 
-const filterChips = computed(() => {
-  const chips: { label: string; value: ResourceFilter }[] = [
-    { label: 'All', value: 'all' },
-    { label: 'Starred', value: 'starred' },
-    { label: 'Recent', value: 'recent' },
-  ]
-  for (const course of courses.value) {
-    if (
-      resources.value.some((resource) => resource.courseId === course.id) ||
-      filter.value === course.id
-    ) {
-      chips.push({ label: course.title, value: course.id })
-    }
-  }
-  return chips
-})
+const filterChips: { label: string; value: ResourceFilter }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Starred', value: 'starred' },
+  { label: 'Recent', value: 'recent' },
+]
 const recentlyOpened = computed(() =>
   [...resources.value]
     .filter((resource) => Number.isFinite(Date.parse(resource.lastOpenedAt ?? '')))
@@ -959,7 +948,7 @@ onUnmounted(() => {
 }
 .resource-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   gap: var(--space-4);
 }
 .resource-list {
@@ -1061,6 +1050,14 @@ onUnmounted(() => {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
 }
+@media (max-width: 63.99rem) {
+  .resource-toast {
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    justify-content: space-between;
+  }
+}
 @media (max-width: 48rem) {
   .resource-toolbar__controls {
     justify-content: flex-start;
@@ -1077,12 +1074,12 @@ onUnmounted(() => {
   }
   .resource-toast {
     right: var(--space-3);
-    bottom: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
     left: var(--space-3);
     justify-content: space-between;
   }
 }
-@media (min-width: 72rem) {
+@media (min-width: 80rem) {
   .resource-toolbar {
     grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr) auto;
     align-items: center;
@@ -1099,6 +1096,11 @@ onUnmounted(() => {
   }
   .resource-toolbar__controls .ui-field {
     min-width: 8rem;
+  }
+}
+@media (pointer: coarse) and (max-width: 48rem) {
+  .upload-drop-overlay {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

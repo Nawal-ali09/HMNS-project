@@ -32,6 +32,7 @@
                   v-model="name"
                   type="text"
                   autocomplete="name"
+                  enterkeyhint="next"
                   required
                   placeholder="John Doe"
                 />
@@ -47,6 +48,7 @@
                   v-model="studentId"
                   type="text"
                   autocomplete="off"
+                  enterkeyhint="next"
                   required
                   placeholder="CEN-21-001"
                 />
@@ -63,6 +65,8 @@
                 v-model="email"
                 type="email"
                 autocomplete="email"
+                inputmode="email"
+                enterkeyhint="next"
                 required
                 placeholder="name@example.com"
               />
@@ -78,6 +82,7 @@
                 v-model="password"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="new-password"
+                enterkeyhint="next"
                 required
                 placeholder="Create a strong password"
               />
@@ -102,6 +107,7 @@
                 v-model="confirmPassword"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="new-password"
+                enterkeyhint="go"
                 required
                 placeholder="Re-enter your password"
               />
@@ -213,7 +219,8 @@ async function handleSignup() {
 
 <style scoped>
 .signup-page {
-  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(23rem, 44%) minmax(0, 56%);
   background: var(--color-surface);
@@ -454,6 +461,8 @@ async function handleSignup() {
 
 .password-toggle {
   display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
   place-items: center;
   border: 0;
   padding: 0.25rem;
@@ -527,7 +536,7 @@ async function handleSignup() {
   }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 63.99rem) {
   .signup-page {
     grid-template-columns: 1fr;
   }
@@ -537,8 +546,13 @@ async function handleSignup() {
   }
 
   .signup-panel {
-    min-height: 100vh;
-    padding: max(2rem, env(safe-area-inset-top)) 1.25rem 2rem;
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding:
+      max(2rem, env(safe-area-inset-top))
+      max(1rem, env(safe-area-inset-left))
+      calc(2rem + env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-right));
   }
 
   .signup-card {
@@ -560,7 +574,7 @@ async function handleSignup() {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 30rem) {
   .signup-panel {
     align-items: start;
   }

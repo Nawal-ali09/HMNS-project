@@ -1,783 +1,855 @@
 <template>
   <AppShell>
-    <div class="schedule-page">
-      <AppPageHeader
-        title="Schedule"
-        subtitle="Plan your week and keep every important event in view."
-      >
-        <template #actions>
-          <AppButton @click="openCreateModal">
-            <Plus :size="17" aria-hidden="true" />
-            Add event
-          </AppButton>
-        </template>
-      </AppPageHeader>
+    <main class="schedule-page" aria-label="Schedule planner">
+      <ScheduleHeader
+        :range-label="rangeLabel"
+        :view="view"
+        @today="setDate(startOfDay(new Date()))"
+        @move="move"
+        @create="openCreate"
+        @update:view="setView"
+      />
 
-      <p v-if="pageError" class="schedule-error" role="alert">
-        {{ pageError }}
-        <AppButton variant="ghost" @click="loadSchedule">Try again</AppButton>
-      </p>
+      <p v-if="pageError" class="schedule-error" role="alert">{{ pageError }}</p>
 
-      <!-- <AppCard class="schedule-calendar">
-        <VueCal
-          class="schedule-week-calendar"
-          default-view="week"
-          hide-title
-          time
-          :events="calendarEvents"
-          @event-click="handleEventClick"
-        />
-      </AppCard> -->
-
-      <AppCard class="schedule-agenda">
-        <div class="schedule-agenda__header">
-          <div>
-            <h2>Day agenda</h2>
-            <p>{{ formatFullDate(selectedDay) }}</p>
-          </div>
-          <div class="schedule-day-controls">
-            <AppButton
-              variant="ghost"
-              icon-only
-              aria-label="Previous day"
-              @click="moveSelectedDay(-1)"
-            >
-              <ChevronLeft :size="18" aria-hidden="true" />
-            </AppButton>
-            <AppButton variant="secondary" @click="selectedDay = startOfDay(new Date())">
-              Today
-            </AppButton>
-            <AppButton
-              variant="ghost"
-              icon-only
-              aria-label="Next day"
-              @click="moveSelectedDay(1)"
-            >
-              <ChevronRight :size="18" aria-hidden="true" />
-            </AppButton>
-          </div>
-        </div>
-
-        <div class="schedule-week-strip" role="group" aria-label="Choose a day">
-          <button
-            v-for="day in weekDays"
-            :key="dateKey(day)"
-            type="button"
-            class="schedule-week-day"
-            :class="{ 'is-selected': dateKey(day) === dateKey(selectedDay) }"
-            :aria-pressed="dateKey(day) === dateKey(selectedDay)"
-            @click="selectedDay = day"
-          >
-            <span>{{ day.toLocaleDateString(undefined, { weekday: 'short' }) }}</span>
-            <strong>{{ day.getDate() }}</strong>
-          </button>
-        </div>
-
-        <div v-if="agendaEvents.length" class="schedule-agenda__list">
-          <button
-            v-for="event in agendaEvents"
-            :key="event.id"
-            type="button"
-            class="schedule-agenda-event"
-            :class="courseToneClass(event.course)"
-            @click="handleEventClick(event)"
-          >
-            <span class="schedule-agenda-event__time">
-              {{ formatTime(event.start) }}–{{ formatTime(event.end) }}
-            </span>
-            <span class="schedule-agenda-event__content">
-              <strong>{{ event.title }}</strong>
-              <small>{{ event.course || 'Personal event' }}</small>
-            </span>
-            <ChevronRight :size="18" aria-hidden="true" />
-          </button>
-        </div>
-        <AppEmptyState
-          v-else
-          title="Nothing scheduled for this day"
-          description="Add an event to make a plan for this day."
+      <div class="schedule-layout" :class="{ 'schedule-layout--collapsed': !sidebarOpen }">
+        <aside
+          v-if="sidebarOpen"
+          class="schedule-sidebar"
+          aria-label="Planner navigation and filters"
         >
-          <template #icon><CalendarDays :size="22" aria-hidden="true" /></template>
-          <template #action>
-            <AppButton variant="secondary" @click="openCreateModal">
-              <Plus :size="16" aria-hidden="true" />
-              Add event
-            </AppButton>
-          </template>
-        </AppEmptyState>
-      </AppCard>
+          <div class="schedule-sidebar__heading">
+            <strong>Planner</strong>
+            <AppButton variant="ghost" @click="sidebarOpen = false">Collapse</AppButton>
+          </div>
+          <MiniCalendar :selected="date" @select="setDate" />
+          <ScheduleFilters :enabled="enabledFilters" :courses="courses" @toggle="toggleFilter" />
+          <UpcomingList :items="upcoming" @open="openItem" />
+        </aside>
 
+        <div class="schedule-main">
+          <AppButton
+            v-if="!sidebarOpen"
+            class="schedule-sidebar-toggle"
+            variant="ghost"
+            @click="sidebarOpen = true"
+          >
+            Show planner sidebar
+          </AppButton>
+          <details class="schedule-mobile-filters">
+            <summary>Filters and next up</summary>
+            <div class="schedule-mobile-filters__panel">
+              <ScheduleFilters
+                :enabled="enabledFilters"
+                :courses="courses"
+                @toggle="toggleFilter"
+              />
+              <UpcomingList :items="upcoming" @open="openItem" />
+            </div>
+          </details>
+
+          <p v-if="!items.length && hasFiltersOn" class="schedule-empty-message">
+            Everything is filtered out.
+            <AppButton variant="ghost" @click="resetFilters">Reset filters</AppButton>
+          </p>
+          <p v-else-if="!items.length" class="schedule-empty-message">
+            Nothing scheduled in this range.
+            <AppButton variant="secondary" @click="openCreate">Add event</AppButton>
+          </p>
+
+          <Transition :name="transitionName" mode="out-in">
+            <WeekView
+              v-if="view === 'week'"
+              key="week"
+              :days="visibleWeekDays"
+              :items="items"
+              :selected-date="date"
+              @open="openItem"
+              @create="openQuickAdd"
+              @select-date="setDate"
+              @move="moveEvent"
+              @resize="resizeEvent"
+            />
+            <DayView
+              v-else-if="view === 'day'"
+              key="day"
+              :date="date"
+              :items="items"
+              @open="openItem"
+              @create="openQuickAdd"
+              @select-date="setDate"
+              @move="moveEvent"
+              @resize="resizeEvent"
+            />
+            <MonthView
+              v-else
+              key="month"
+              :days="range"
+              :items="items"
+              :selected-date="date"
+              @open="openItem"
+              @select-date="openDay"
+            />
+          </Transition>
+        </div>
+      </div>
+
+      <p class="sr-only" aria-live="polite">{{ liveMessage }}</p>
       <Transition name="schedule-toast">
         <div v-if="toastMessage" class="schedule-toast" role="status" aria-live="polite">
           <span>{{ toastMessage }}</span>
+          <AppButton v-if="undoAction" variant="secondary" @click="undoMove">Undo</AppButton>
           <AppButton
             variant="ghost"
             icon-only
             aria-label="Dismiss notification"
-            @click="clearToast"
-          >
-            <X :size="17" aria-hidden="true" />
-          </AppButton>
+            @click="dismissToast"
+            ><X :size="17"
+          /></AppButton>
         </div>
       </Transition>
 
+      <QuickAddPopover
+        :open="quickAddOpen"
+        :courses="courses"
+        :initial-start="quickStart"
+        :initial-end="quickEnd"
+        :initial-course-id="queryCourseId"
+        @close="quickAddOpen = false"
+        @more="openMoreOptions"
+        @save="saveQuickEvent"
+      />
+      <EventFormModal
+        :open="formOpen"
+        :event="formEvent"
+        :courses="courses"
+        :initial-date="dateKey(date)"
+        :initial-start="quickStart"
+        :initial-end="quickEnd"
+        :initial-course-id="formInitialCourseId"
+        :initial-title="formInitialTitle"
+        @close="closeForm"
+        @save="saveEvent"
+      />
+      <EventPopover
+        :open="Boolean(activeItem) && !repeatChoiceOpen"
+        :item="activeItem"
+        @close="activeItem = null"
+        @edit="requestEdit"
+        @delete="requestDelete"
+      />
       <AppModal
-        :open="isFormOpen"
-        :title="isEditing ? 'Edit event' : 'Add event'"
-        description="Add the time and details so your schedule stays useful."
-        @close="closeEventForm"
+        :open="repeatChoiceOpen"
+        :title="repeatIntent === 'edit' ? 'Edit repeating event' : 'Delete repeating event'"
+        description="Choose whether this change applies to one occurrence or the whole series."
+        @close="repeatChoiceOpen = false"
       >
-        <form class="schedule-form" @submit.prevent="saveEvent">
-          <p v-if="formError" class="schedule-error" role="alert">{{ formError }}</p>
-          <AppField for-id="schedule-event-title" label="Title" required>
-            <AppInput
-              id="schedule-event-title"
-              v-model="eventForm.title"
-              placeholder="e.g. Biology lecture"
-              required
-            />
-          </AppField>
-          <AppField for-id="schedule-event-course" label="Course">
-            <select id="schedule-event-course" v-model="eventForm.course" class="ui-field">
-              <option value="">Personal event</option>
-              <option v-for="course in courses" :key="course.id" :value="course.title">
-                {{ course.title }}
-              </option>
-            </select>
-          </AppField>
-          <AppField for-id="schedule-event-start" label="Start" required>
-            <AppInput
-              id="schedule-event-start"
-              v-model="eventForm.start"
-              type="datetime-local"
-              required
-            />
-          </AppField>
-          <AppField for-id="schedule-event-end" label="End" required>
-            <AppInput
-              id="schedule-event-end"
-              v-model="eventForm.end"
-              type="datetime-local"
-              required
-            />
-          </AppField>
-          <AppField for-id="schedule-event-details" label="Details">
-            <textarea
-              id="schedule-event-details"
-              v-model="eventForm.content"
-              class="ui-field schedule-form__details"
-              placeholder="Add a room, reminder, or other helpful detail"
-              rows="3"
-            />
-          </AppField>
-          <div class="schedule-form__actions">
-            <AppButton variant="secondary" type="button" @click="closeEventForm">
-              Cancel
-            </AppButton>
-            <AppButton type="submit" :loading="isSaving">
-              {{ isEditing ? 'Save changes' : 'Add event' }}
-            </AppButton>
-          </div>
-        </form>
+        <div class="repeat-choice">
+          <AppButton variant="secondary" @click="chooseRepeatScope('this')">This event</AppButton>
+          <AppButton variant="secondary" @click="chooseRepeatScope('all')">All events</AppButton>
+        </div>
       </AppModal>
-
       <AppModal
-        :open="isDetailsOpen"
-        title="Event details"
-        @close="closeEventDetails"
-      >
-        <dl v-if="selectedEvent" class="schedule-details">
-          <div>
-            <dt>Title</dt>
-            <dd>{{ selectedEvent.title }}</dd>
-          </div>
-          <div>
-            <dt>Course</dt>
-            <dd>{{ selectedEvent.course || 'Personal event' }}</dd>
-          </div>
-          <div>
-            <dt>When</dt>
-            <dd>
-              {{ formatFullDate(selectedEvent.start) }},
-              {{ formatTime(selectedEvent.start) }}–{{ formatTime(selectedEvent.end) }}
-            </dd>
-          </div>
-          <div v-if="selectedEvent.content">
-            <dt>Details</dt>
-            <dd>{{ selectedEvent.content }}</dd>
-          </div>
-        </dl>
-        <template #footer>
-          <AppButton variant="danger" @click="requestDelete">
-            <Trash2 :size="16" aria-hidden="true" />
-            Delete
-          </AppButton>
-          <AppButton variant="secondary" @click="editEvent">
-            <Pencil :size="16" aria-hidden="true" />
-            Edit event
-          </AppButton>
-        </template>
-      </AppModal>
-
-      <AppModal
-        :open="isDeleteConfirmOpen"
-        title="Delete this event?"
-        description="This event will be removed from your schedule."
-        @close="isDeleteConfirmOpen = false"
+        :open="deleteConfirmOpen"
+        :title="deleteTitle"
+        :description="deleteDescription"
+        @close="deleteConfirmOpen = false"
       >
         <template #footer>
-          <AppButton variant="secondary" @click="isDeleteConfirmOpen = false">
-            Keep event
-          </AppButton>
-          <AppButton variant="danger" :loading="isDeleting" @click="deleteEvent">
-            Delete event
-          </AppButton>
+          <AppButton variant="secondary" @click="deleteConfirmOpen = false">Keep event</AppButton>
+          <AppButton variant="danger" @click="confirmDelete">Delete event</AppButton>
         </template>
       </AppModal>
-    </div>
+    </main>
   </AppShell>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import 'vue-cal/dist/vuecal.css'
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  Plus,
-  Trash2,
-  X,
-} from '@lucide/vue'
+import { X } from '@lucide/vue'
 import AppShell from '@/components/AppShell.vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import AppCard from '@/components/ui/AppCard.vue'
-import AppEmptyState from '@/components/ui/EmptyState.vue'
-import AppField from '@/components/ui/AppField.vue'
-import AppInput from '@/components/ui/AppInput.vue'
 import AppModal from '@/components/ui/AppModal.vue'
-import AppPageHeader from '@/components/ui/AppPageHeader.vue'
-import { localData, type CalendarEvent, type Course } from '@/services/localData'
-
-interface EventForm {
-  title: string
-  course: string
-  start: string
-  end: string
-  content: string
-}
+import DayView from '@/components/schedule/DayView.vue'
+import EventFormModal, { type EventDraft } from '@/components/schedule/EventFormModal.vue'
+import EventPopover from '@/components/schedule/EventPopover.vue'
+import MiniCalendar from '@/components/schedule/MiniCalendar.vue'
+import MonthView from '@/components/schedule/MonthView.vue'
+import QuickAddPopover from '@/components/schedule/QuickAddPopover.vue'
+import ScheduleFilters from '@/components/schedule/ScheduleFilters.vue'
+import ScheduleHeader from '@/components/schedule/ScheduleHeader.vue'
+import UpcomingList from '@/components/schedule/UpcomingList.vue'
+import WeekView from '@/components/schedule/WeekView.vue'
+import {
+  dateKey,
+  parseDateKey,
+  startOfDay,
+  useSchedule,
+  type ScheduleFilter,
+  type ScheduleItem,
+  type ScheduleView,
+} from '@/composables/useSchedule'
+import { localData, type CalendarEvent } from '@/services/localData'
 
 const route = useRoute()
 const router = useRouter()
-const events = ref<CalendarEvent[]>([])
-const courses = ref<Course[]>([])
-const selectedEvent = ref<CalendarEvent | null>(null)
-const selectedDay = ref(startOfDay(new Date()))
-const isFormOpen = ref(false)
-const isDetailsOpen = ref(false)
-const isDeleteConfirmOpen = ref(false)
-const isEditing = ref(false)
-const isSaving = ref(false)
-const isDeleting = ref(false)
-const formError = ref('')
+const {
+  date,
+  view,
+  events,
+  courses,
+  assignments,
+  enabledFilters,
+  range,
+  items,
+  upcoming,
+  move: moveRange,
+  toggleFilter: toggleScheduleFilter,
+} = useSchedule()
 const pageError = ref('')
 const toastMessage = ref('')
-let toastTimer: ReturnType<typeof setTimeout> | undefined
-
-const eventForm = ref<EventForm>(emptyEventForm())
-
-const weekDays = computed(() => {
-  const monday = startOfDay(selectedDay.value)
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-  return Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(monday)
-    day.setDate(monday.getDate() + index)
-    return day
-  })
+const liveMessage = ref('')
+const quickAddOpen = ref(false)
+const formOpen = ref(false)
+const formEvent = ref<CalendarEvent | null>(null)
+const activeItem = ref<ScheduleItem | null>(null)
+const repeatChoiceOpen = ref(false)
+const repeatIntent = ref<'edit' | 'delete'>('edit')
+const repeatScope = ref<'this' | 'all'>('all')
+const deleteConfirmOpen = ref(false)
+const deleteTitle = ref('Delete this event?')
+const deleteDescription = ref('This event will be removed from your schedule.')
+const isMobile = ref(false)
+const sidebarOpen = ref(true)
+const transitionName = ref('schedule-slide-next')
+const quickStart = ref('09:00')
+const quickEnd = ref('10:00')
+const formInitialTitle = ref('')
+const formInitialCourseId = ref<number | undefined>()
+const queryCourseId = computed(() => {
+  const value = Number(route.query.course)
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined
 })
+const formOccurrenceDate = ref<string | null>(null)
+const pendingDeleteItem = ref<ScheduleItem | null>(null)
+const undoAction = ref<(() => void) | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+let mobileQuery: MediaQueryList | null = null
+let scheduleLoaded = false
 
-const agendaEvents = computed(() =>
-  events.value
-    .filter((event) => dateKey(new Date(event.start)) === dateKey(selectedDay.value))
-    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()),
+const weekDays = computed(() => range.value.slice(0, 7))
+const visibleWeekDays = computed(() => {
+  if (!isMobile.value) return weekDays.value
+  const index = weekDays.value.findIndex((day) => dateKey(day) === dateKey(date.value))
+  const start = Math.max(0, Math.min(4, index - 1))
+  return weekDays.value.slice(start, start + 3)
+})
+const rangeLabel = computed(() => {
+  if (view.value === 'day')
+    return date.value.toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    })
+  if (view.value === 'month')
+    return date.value.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  const start = range.value[0]
+  const end = range.value[6]
+  const startLabel = start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const endLabel = end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return `${startLabel} – ${endLabel}`
+})
+const hasFiltersOn = computed(
+  () =>
+    !enabledFilters.value.includes('classes') ||
+    !enabledFilters.value.includes('events') ||
+    !enabledFilters.value.includes('personal') ||
+    !enabledFilters.value.includes('deadlines') ||
+    courses.value.some((course) => !enabledFilters.value.includes(`course:${course.id}`)),
 )
-
-function emptyEventForm(): EventForm {
-  return { title: '', course: '', start: '', end: '', content: '' }
-}
-
-function startOfDay(date: Date) {
-  const day = new Date(date)
-  day.setHours(0, 0, 0, 0)
-  return day
-}
-
-function dateKey(date: Date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function formatFullDate(value: Date | string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
-
-function formatTime(value: Date | string) {
-  return new Date(value).toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
-function moveSelectedDay(amount: number) {
-  const day = new Date(selectedDay.value)
-  day.setDate(day.getDate() + amount)
-  selectedDay.value = day
-}
-
-function courseToneClass(courseName?: string) {
-  if (!courseName) return 'course-tone-personal'
-  const index = courses.value.findIndex((course) => course.title === courseName)
-  return `course-tone-${index < 0 ? 0 : index % 5}`
-}
 
 function loadSchedule() {
   try {
-    courses.value = localData.courses.list()
+    const previousFilters = enabledFilters.value
     events.value = localData.events.list()
+    courses.value = localData.courses.list()
+    assignments.value = localData.assignments.list()
+    enabledFilters.value = [
+      ...(['classes', 'events', 'personal', 'deadlines'] as const).filter(
+        (filter) => !scheduleLoaded || previousFilters.includes(filter),
+      ),
+      ...courses.value
+        .map((course) => `course:${course.id}` as const)
+        .filter((filter) => !scheduleLoaded || previousFilters.includes(filter)),
+    ]
+    scheduleLoaded = true
     pageError.value = ''
   } catch (error) {
-    pageError.value =
-      error instanceof Error ? error.message : 'Could not load your schedule from browser storage.'
+    pageError.value = error instanceof Error ? error.message : 'Could not load your schedule.'
     console.error('Failed to load schedule:', error)
   }
 }
 
-function openCreateModal() {
-  eventForm.value = emptyEventForm()
-  selectedEvent.value = null
-  isEditing.value = false
-  formError.value = ''
-  isDetailsOpen.value = false
-  isFormOpen.value = true
+function setDate(value: Date) {
+  date.value = startOfDay(value)
 }
 
-function closeEventForm() {
-  isFormOpen.value = false
-  eventForm.value = emptyEventForm()
-  selectedEvent.value = null
-  isEditing.value = false
-  formError.value = ''
+function setView(value: ScheduleView) {
+  view.value = value
 }
 
-function handleEventClick(event: CalendarEvent) {
-  selectedEvent.value = event
-  isDetailsOpen.value = true
+function move(direction: number) {
+  transitionName.value = direction > 0 ? 'schedule-slide-next' : 'schedule-slide-prev'
+  moveRange(direction)
 }
 
-function closeEventDetails() {
-  isDetailsOpen.value = false
-  selectedEvent.value = null
+function openDay(value: Date) {
+  date.value = startOfDay(value)
+  view.value = 'day'
 }
 
-function toLocalDateTime(value: Date | string) {
-  const date = new Date(value)
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
-  return date.toISOString().slice(0, 16)
+function toggleFilter(filter: ScheduleFilter) {
+  toggleScheduleFilter(filter)
 }
 
-function editEvent() {
-  if (!selectedEvent.value) return
-  eventForm.value = {
-    title: selectedEvent.value.title,
-    course: selectedEvent.value.course || '',
-    start: toLocalDateTime(selectedEvent.value.start),
-    end: toLocalDateTime(selectedEvent.value.end),
-    content: selectedEvent.value.content || '',
+function resetFilters() {
+  enabledFilters.value = [
+    'classes',
+    'events',
+    'personal',
+    'deadlines',
+    ...courses.value.map((course) => `course:${course.id}` as const),
+  ]
+}
+
+function syncUrl() {
+  const query = { ...route.query, date: dateKey(date.value), view: view.value }
+  if (query.date !== route.query.date || query.view !== route.query.view) {
+    void router.replace({ query })
   }
-  isEditing.value = true
-  formError.value = ''
-  isDetailsOpen.value = false
-  isFormOpen.value = true
 }
 
-async function saveEvent() {
-  const start = new Date(eventForm.value.start)
-  const end = new Date(eventForm.value.end)
-  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
-    formError.value = 'Enter a valid start and end time.'
-    return
-  }
-  if (end <= start) {
-    formError.value = 'End time must be after the start time.'
-    return
-  }
+function syncFromUrl() {
+  date.value = parseDateKey(route.query.date)
+  const saved = localStorage.getItem('hmns:schedule:view')
+  const candidate = route.query.view
+  view.value =
+    candidate === 'day' || candidate === 'week' || candidate === 'month'
+      ? candidate
+      : saved === 'day' || saved === 'month'
+        ? saved
+        : 'week'
+}
 
-  const payload: Omit<CalendarEvent, 'id'> = {
-    title: eventForm.value.title.trim(),
-    course: eventForm.value.course || undefined,
-    start: eventForm.value.start,
-    end: eventForm.value.end,
-    content: eventForm.value.content.trim() || undefined,
-  }
-  if (!payload.title) {
-    formError.value = 'Enter an event title.'
-    return
-  }
+function openCreate() {
+  activeItem.value = null
+  formEvent.value = null
+  formInitialTitle.value = ''
+  formInitialCourseId.value = queryCourseId.value
+  quickStart.value = '09:00'
+  quickEnd.value = '10:00'
+  formOpen.value = true
+}
 
-  isSaving.value = true
-  formError.value = ''
+function openQuickAdd(day: Date, hour: number, startMinute?: number, endMinute?: number) {
+  date.value = startOfDay(day)
+  quickStart.value = toTimeInput(startMinute ?? hour * 60)
+  quickEnd.value = toTimeInput(endMinute ?? (hour + 1) * 60)
+  quickAddOpen.value = true
+}
+
+function toTimeInput(minuteOfDay: number) {
+  const minute = Math.max(0, Math.min(23 * 60 + 59, minuteOfDay))
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+}
+
+function openMoreOptions(payload: {
+  title: string
+  start: string
+  end: string
+  courseId: number | null
+}) {
+  quickStart.value = payload.start
+  quickEnd.value = payload.end
+  formInitialTitle.value = payload.title
+  formInitialCourseId.value = payload.courseId ?? undefined
+  quickAddOpen.value = false
+  formEvent.value = null
+  formOpen.value = true
+}
+
+function saveQuickEvent(payload: {
+  title: string
+  start: string
+  end: string
+  courseId: number | null
+}) {
+  if (!payload.title) return
+  const course = courses.value.find((item) => item.id === payload.courseId)
   try {
-    if (isEditing.value && selectedEvent.value) {
-      localData.events.update(selectedEvent.value.id, payload)
-      showToast('Event updated')
-    } else {
-      localData.events.add(payload)
-      showToast('Event added')
-    }
+    localData.events.add({
+      title: payload.title,
+      start: `${dateKey(date.value)}T${payload.start}:00`,
+      end: `${dateKey(date.value)}T${payload.end}:00`,
+      course: course?.title,
+      courseId: course?.id,
+      personal: !course,
+    })
     loadSchedule()
-    closeEventForm()
+    quickAddOpen.value = false
+    notify('Event added')
   } catch (error) {
-    formError.value = error instanceof Error ? error.message : 'Could not save this event.'
-    console.error('Failed to save event:', error)
-  } finally {
-    isSaving.value = false
+    showError(error, 'Could not add this event.')
   }
+}
+
+function eventForItem(item: ScheduleItem): CalendarEvent | null {
+  return item.event ?? null
+}
+
+function openItem(item: ScheduleItem) {
+  activeItem.value = item
+}
+
+function asOccurrence(event: CalendarEvent, item: ScheduleItem): CalendarEvent {
+  const duration = new Date(event.end).getTime() - new Date(event.start).getTime()
+  const start = new Date(item.start)
+  const end = new Date(start.getTime() + duration)
+  return { ...event, start: toLocalDateTime(start), end: toLocalDateTime(end), repeat: 'none' }
+}
+
+function requestEdit() {
+  const item = activeItem.value
+  const event = item && eventForItem(item)
+  if (!item || !event) return
+  if (event.repeat && event.repeat !== 'none') {
+    repeatIntent.value = 'edit'
+    repeatChoiceOpen.value = true
+    return
+  }
+  formEvent.value = event
+  formOccurrenceDate.value = null
+  activeItem.value = null
+  formOpen.value = true
 }
 
 function requestDelete() {
-  isDetailsOpen.value = false
-  isDeleteConfirmOpen.value = true
-}
-
-async function deleteEvent() {
-  if (!selectedEvent.value) return
-  isDeleting.value = true
-  try {
-    localData.events.delete(selectedEvent.value.id)
-    loadSchedule()
-    isDeleteConfirmOpen.value = false
-    selectedEvent.value = null
-    showToast('Event deleted')
-  } catch (error) {
-    pageError.value = error instanceof Error ? error.message : 'Could not delete this event.'
-    console.error('Failed to delete event:', error)
-  } finally {
-    isDeleting.value = false
+  const item = activeItem.value
+  if (!item?.event) return
+  if (item.event.repeat && item.event.repeat !== 'none') {
+    repeatIntent.value = 'delete'
+    repeatChoiceOpen.value = true
+  } else {
+    prepareDelete(item, 'all')
   }
 }
 
-function showToast(message: string) {
+function chooseRepeatScope(scope: 'this' | 'all') {
+  repeatScope.value = scope
+  repeatChoiceOpen.value = false
+  const item = activeItem.value
+  if (!item?.event) return
+  if (repeatIntent.value === 'edit') {
+    if (scope === 'this') {
+      formOccurrenceDate.value = item.occurrenceDate ?? dateKey(item.start)
+      formEvent.value = asOccurrence(item.event, item)
+    } else {
+      formOccurrenceDate.value = null
+      formEvent.value = item.event
+    }
+    activeItem.value = null
+    formOpen.value = true
+  } else {
+    prepareDelete(item, scope)
+  }
+}
+
+function prepareDelete(item: ScheduleItem, scope: 'this' | 'all') {
+  pendingDeleteItem.value = item
+  repeatScope.value = scope
+  deleteTitle.value =
+    scope === 'this' && item.event?.repeat !== 'none' ? 'Delete this event?' : 'Delete this event?'
+  deleteDescription.value =
+    scope === 'this'
+      ? 'This occurrence will be removed from your schedule.'
+      : 'This event will be removed from your schedule.'
+  activeItem.value = null
+  deleteConfirmOpen.value = true
+}
+
+function saveEvent(draft: EventDraft) {
+  const wasEditing = Boolean(formEvent.value)
+  const course = courses.value.find((item) => item.id === Number(draft.courseId))
+  const start = `${draft.date}T${draft.start}:00`
+  const end = `${draft.date}T${draft.end}:00`
+  const payload: Omit<CalendarEvent, 'id'> = {
+    title: draft.title.trim(),
+    start,
+    end,
+    course: course?.title,
+    courseId: course?.id,
+    personal: !course,
+    color: draft.color || undefined,
+    location: draft.location.trim() || undefined,
+    notes: draft.notes.trim() || undefined,
+    content: draft.notes.trim() || undefined,
+    repeat: draft.repeat === 'none' ? undefined : draft.repeat,
+  }
+  try {
+    if (formEvent.value && formOccurrenceDate.value) {
+      const original = events.value.find((event) => event.id === formEvent.value?.id)
+      if (!original) throw new Error('The repeating event could not be found.')
+      localData.events.update(original.id, {
+        ...original,
+        skippedDates: [...new Set([...(original.skippedDates ?? []), formOccurrenceDate.value])],
+      })
+      localData.events.add({ ...payload, repeat: undefined })
+    } else if (formEvent.value) {
+      const updated = localData.events.update(formEvent.value.id, payload)
+      if (!updated) throw new Error('The event could not be found.')
+    } else {
+      localData.events.add(payload)
+    }
+    loadSchedule()
+    closeForm()
+    notify(wasEditing ? 'Event updated' : 'Event added')
+  } catch (error) {
+    showError(error, 'Could not save this event.')
+  }
+}
+
+function closeForm() {
+  formOpen.value = false
+  formEvent.value = null
+  formOccurrenceDate.value = null
+  formInitialTitle.value = ''
+  formInitialCourseId.value = undefined
+}
+
+function eventPayload(
+  event: CalendarEvent,
+  patch: Partial<CalendarEvent> = {},
+): Omit<CalendarEvent, 'id'> {
+  const { id, ...current } = event
+  void id
+  return { ...current, ...patch }
+}
+
+function saveOccurrenceChange(
+  event: CalendarEvent,
+  occurrenceDate: string,
+  patch: Partial<CalendarEvent>,
+) {
+  const recurring = event.repeat && event.repeat !== 'none'
+  if (!recurring) {
+    localData.events.update(event.id, eventPayload(event, patch))
+    return () => localData.events.update(event.id, eventPayload(event))
+  }
+  const oldSkipped = [...(event.skippedDates ?? [])]
+  localData.events.update(event.id, {
+    ...event,
+    skippedDates: [...new Set([...oldSkipped, occurrenceDate])],
+  })
+  const created = localData.events.add({
+    ...eventPayload(event, patch),
+    repeat: undefined,
+    skippedDates: undefined,
+  })
+  return () => {
+    localData.events.delete(created.id)
+    localData.events.update(event.id, { ...event, skippedDates: oldSkipped })
+  }
+}
+
+function moveEvent(payload: { id: number; occurrenceDate: string; date: Date; minute: number }) {
+  const event = events.value.find((item) => item.id === payload.id)
+  const item = items.value.find(
+    (entry) => entry.event?.id === payload.id && entry.occurrenceDate === payload.occurrenceDate,
+  )
+  if (!event || !item) return
+  const duration = item.end.getTime() - item.start.getTime()
+  const start = new Date(payload.date)
+  start.setHours(Math.floor(payload.minute / 60), payload.minute % 60, 0, 0)
+  const end = new Date(start.getTime() + duration)
+  try {
+    const undo = saveOccurrenceChange(event, payload.occurrenceDate, {
+      start: toLocalDateTime(start),
+      end: toLocalDateTime(end),
+    })
+    loadSchedule()
+    undoAction.value = undo
+    notify('Event moved', true)
+    liveMessage.value = `${event.title} moved to ${start.toLocaleString()}`
+  } catch (error) {
+    showError(error, 'Could not move this event.')
+  }
+}
+
+function resizeEvent(payload: { item: ScheduleItem; end: Date }) {
+  const event = payload.item.event
+  if (!event) return
+  try {
+    const undo = saveOccurrenceChange(
+      event,
+      payload.item.occurrenceDate ?? dateKey(payload.item.start),
+      {
+        end: toLocalDateTime(payload.end),
+      },
+    )
+    loadSchedule()
+    undoAction.value = undo
+    notify('Event resized', true)
+    liveMessage.value = `${event.title} ends at ${payload.end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+  } catch (error) {
+    showError(error, 'Could not resize this event.')
+  }
+}
+
+function confirmDelete() {
+  const item = pendingDeleteItem.value
+  if (!item?.event) return
+  try {
+    if (repeatScope.value === 'this' && item.event.repeat && item.event.repeat !== 'none') {
+      localData.events.update(item.event.id, {
+        ...item.event,
+        skippedDates: [
+          ...new Set([
+            ...(item.event.skippedDates ?? []),
+            item.occurrenceDate ?? dateKey(item.start),
+          ]),
+        ],
+      })
+    } else {
+      localData.events.delete(item.event.id)
+    }
+    loadSchedule()
+    deleteConfirmOpen.value = false
+    pendingDeleteItem.value = null
+    notify(repeatScope.value === 'this' ? 'Event occurrence deleted' : 'Event deleted')
+  } catch (error) {
+    showError(error, 'Could not delete this event.')
+  }
+}
+
+function toLocalDateTime(value: Date) {
+  const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 16)
+}
+
+function notify(message: string, withUndo = false) {
   clearTimeout(toastTimer)
+  if (!withUndo) undoAction.value = null
   toastMessage.value = message
   toastTimer = setTimeout(() => {
     toastMessage.value = ''
-  }, 3500)
+    undoAction.value = null
+  }, 4500)
 }
 
-function clearToast() {
-  clearTimeout(toastTimer)
+function undoMove() {
+  try {
+    undoAction.value?.()
+    undoAction.value = null
+    loadSchedule()
+    notify('Change undone')
+  } catch (error) {
+    showError(error, 'Could not undo the schedule change.')
+  }
+}
+
+function dismissToast() {
   toastMessage.value = ''
+  undoAction.value = null
+  clearTimeout(toastTimer)
 }
 
-watch(
-  () => route.query.create,
-  (shouldCreate) => {
-    if (!shouldCreate) return
-    openCreateModal()
-    const query = { ...route.query }
-    delete query.create
-    router.replace({ path: route.path, query })
-  },
-  { immediate: true },
-)
+function showError(error: unknown, fallback: string) {
+  pageError.value = error instanceof Error ? error.message : fallback
+  console.error(fallback, error)
+}
 
-onMounted(loadSchedule)
-onUnmounted(clearToast)
+function handleKeyboard(event: KeyboardEvent) {
+  const target = event.target
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  )
+    return
+  if (event.altKey && target instanceof HTMLElement) {
+    const button = target.closest<HTMLElement>('[data-event-id]')
+    if (button && event.key.startsWith('Arrow')) {
+      event.preventDefault()
+      const id = Number(button.dataset.eventId)
+      const occurrenceDate = button.dataset.occurrenceDate
+      const item = items.value.find(
+        (entry) => entry.event?.id === id && entry.occurrenceDate === occurrenceDate,
+      )
+      const eventRecord = events.value.find((entry) => entry.id === id)
+      if (!item || !eventRecord) return
+      if (event.shiftKey) {
+        const end = new Date(item.end)
+        end.setMinutes(
+          end.getMinutes() + (event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 15 : -15),
+        )
+        resizeEvent({ item, end })
+      } else {
+        const targetDate = new Date(item.start)
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          targetDate.setDate(targetDate.getDate() + (event.key === 'ArrowRight' ? 1 : -1))
+          moveEvent({
+            id,
+            occurrenceDate: item.occurrenceDate ?? dateKey(item.start),
+            date: targetDate,
+            minute: targetDate.getHours() * 60 + targetDate.getMinutes(),
+          })
+        } else {
+          const minute =
+            item.start.getHours() * 60 +
+            item.start.getMinutes() +
+            (event.key === 'ArrowUp' ? -15 : 15)
+          moveEvent({
+            id,
+            occurrenceDate: item.occurrenceDate ?? dateKey(item.start),
+            date: targetDate,
+            minute,
+          })
+        }
+      }
+    }
+    return
+  }
+  if (event.key.toLocaleLowerCase() === 't') setDate(startOfDay(new Date()))
+  else if (event.key.toLocaleLowerCase() === 'n') openCreate()
+  else if (event.key.toLocaleLowerCase() === 'd') setView('day')
+  else if (event.key.toLocaleLowerCase() === 'w') setView('week')
+  else if (event.key.toLocaleLowerCase() === 'm') setView('month')
+  else if (event.key === 'ArrowLeft') move(-1)
+  else if (event.key === 'ArrowRight') move(1)
+}
+
+function handleResize() {
+  isMobile.value = mobileQuery?.matches ?? false
+}
+
+function handleCreateQuery() {
+  if (route.query.create !== '1') return
+  if (typeof route.query.date === 'string') setDate(parseDateKey(route.query.date))
+  if (queryCourseId.value) setDate(date.value)
+  openCreate()
+  const query = { ...route.query }
+  delete query.create
+  void router.replace({ query })
+}
+
+watch([date, view], syncUrl)
+watch(view, (value) => localStorage.setItem('hmns:schedule:view', value))
+watch(() => route.query.create, handleCreateQuery)
+watch(() => [route.query.date, route.query.view], syncFromUrl)
+
+onMounted(() => {
+  loadSchedule()
+  syncFromUrl()
+  mobileQuery = window.matchMedia('(max-width: 48rem)')
+  handleResize()
+  mobileQuery.addEventListener('change', handleResize)
+  window.addEventListener('keydown', handleKeyboard)
+  if (route.query.create === '1') handleCreateQuery()
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyboard)
+  mobileQuery?.removeEventListener('change', handleResize)
+  clearTimeout(toastTimer)
+})
 </script>
 
 <style scoped>
 .schedule-page {
   display: grid;
-  gap: var(--space-6);
   width: 100%;
   min-width: 0;
+  gap: var(--space-4);
   padding-bottom: var(--space-8);
 }
-
-.schedule-calendar {
-  display: block;
-  overflow: hidden;
-  padding: 0;
+.schedule-layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
 }
-
-.schedule-week-calendar {
-  height: min(72vh, 48rem);
-  min-height: 34rem;
-}
-
-:deep(.vuecal) {
-  border: 0;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font: inherit;
-}
-
-:deep(.vuecal__header),
-:deep(.vuecal__title-bar),
-:deep(.vuecal__weekdays-headings) {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-:deep(.vuecal__title-bar) {
-  border-bottom: 1px solid var(--color-border);
-}
-
-:deep(.vuecal__cell) {
-  background: var(--color-surface);
-}
-
-:deep(.vuecal__cell:not(:last-child)),
-:deep(.vuecal__weekdays-headings > *) {
-  border-color: var(--color-border);
-}
-
-:deep(.vuecal__cell:hover) {
-  background: var(--color-surface-hover);
-}
-
-:deep(.vuecal__event) {
-  border: 0;
-  border-radius: var(--radius-control);
-  box-shadow: none;
-}
-
-:deep(.vuecal__event.course-tone-0),
-.schedule-agenda-event.course-tone-0 {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-}
-
-:deep(.vuecal__event.course-tone-1),
-.schedule-agenda-event.course-tone-1 {
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-:deep(.vuecal__event.course-tone-2),
-.schedule-agenda-event.course-tone-2 {
-  background: var(--color-info-soft);
-  color: var(--color-info);
-}
-
-:deep(.vuecal__event.course-tone-3),
-.schedule-agenda-event.course-tone-3 {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-:deep(.vuecal__event.course-tone-4),
-.schedule-agenda-event.course-tone-4 {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
-:deep(.vuecal__event.course-tone-personal),
-.schedule-agenda-event.course-tone-personal {
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-}
-
-.schedule-agenda {
+.schedule-sidebar {
+  position: sticky;
+  top: var(--space-4);
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
-
-.schedule-agenda__header,
-.schedule-day-controls {
+.schedule-sidebar__heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-
-.schedule-agenda__header h2,
-.schedule-agenda__header p {
-  margin: 0;
-}
-
-.schedule-agenda__header h2 {
   color: var(--color-text);
-  font-size: var(--text-h2);
 }
-
-.schedule-agenda__header p {
-  margin-top: var(--space-1);
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
+.schedule-sidebar-toggle {
+  justify-self: start;
 }
-
-.schedule-week-strip {
+.schedule-main {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-2);
+  min-width: 0;
+  gap: var(--space-3);
 }
-
-.schedule-week-day {
-  display: grid;
-  min-height: 3.75rem;
-  place-content: center;
-  gap: var(--space-1);
+.schedule-mobile-filters {
+  display: none;
+}
+.schedule-mobile-filters summary {
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color var(--duration-fast) ease,
-    background-color var(--duration-fast) ease,
-    color var(--duration-fast) ease;
-}
-
-.schedule-week-day strong {
   color: var(--color-text);
-  font-size: var(--text-h3);
+  cursor: pointer;
 }
-
-.schedule-week-day:hover {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-}
-
-.schedule-week-day.is-selected {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-text-inverse);
-}
-
-.schedule-week-day.is-selected strong {
-  color: var(--color-text-inverse);
-}
-
-.schedule-week-day:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.schedule-agenda__list {
+.schedule-mobile-filters__panel {
   display: grid;
-  gap: var(--space-2);
-}
-
-.schedule-agenda-event {
-  display: grid;
-  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 3.5rem;
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color var(--duration-fast) ease,
-    transform var(--duration-fast) ease;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
-
-.schedule-agenda-event:hover {
-  transform: translateY(-1px);
-  border-color: var(--color-border-strong);
+@media (max-width: 63.99rem) {
+  .schedule-mobile-filters[open] .schedule-mobile-filters__panel {
+    position: fixed;
+    z-index: 51;
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    max-height: calc(75dvh - 4.25rem - env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-shadow: var(--shadow-popover);
+  }
 }
-
-.schedule-agenda-event__time {
-  font-size: var(--text-small);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.schedule-agenda-event__content {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.schedule-agenda-event__content strong,
-.schedule-agenda-event__content small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.schedule-agenda-event__content small {
-  opacity: 0.8;
-}
-
-.schedule-form {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.schedule-form__details {
-  min-height: 6rem;
-  resize: vertical;
-}
-
-.schedule-form__actions {
+.schedule-empty-message {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.schedule-details {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-}
-
-.schedule-details > div {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.schedule-details dt {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-}
-
-.schedule-details dd {
-  margin: 0;
-  color: var(--color-text);
-}
-
-.schedule-error {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-danger);
+  padding: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--color-danger-soft);
+  background: var(--color-accent-soft);
+  color: var(--color-text-secondary);
+}
+.schedule-error {
+  margin: 0;
   color: var(--color-danger);
 }
-
 .schedule-toast {
   position: fixed;
   right: var(--space-6);
@@ -785,7 +857,7 @@ onUnmounted(clearToast)
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -793,48 +865,103 @@ onUnmounted(clearToast)
   color: var(--color-text);
   box-shadow: var(--shadow-popover);
 }
-
 .schedule-toast-enter-active,
 .schedule-toast-leave-active {
   transition:
     opacity var(--duration-fast) ease,
     transform var(--duration-fast) ease;
 }
-
 .schedule-toast-enter-from,
 .schedule-toast-leave-to {
   transform: translateY(var(--space-2));
   opacity: 0;
 }
-
-@media (max-width: 40rem) {
-  .schedule-week-calendar {
-    display: none;
-  }
-
-  .schedule-agenda {
-    gap: var(--space-3);
-  }
-
-  .schedule-agenda__header {
-    align-items: flex-start;
-  }
-
-  .schedule-day-controls {
-    gap: var(--space-1);
-  }
-
-  .schedule-agenda-event {
-    grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) auto;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
+.repeat-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.schedule-page :focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 63.99rem) {
   .schedule-toast {
     right: var(--space-3);
-    bottom: calc(var(--space-12) + var(--space-4));
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
     left: var(--space-3);
     justify-content: space-between;
+  }
+}
+.schedule-slide-next-enter-active,
+.schedule-slide-next-leave-active,
+.schedule-slide-prev-enter-active,
+.schedule-slide-prev-leave-active {
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+.schedule-slide-next-enter-from {
+  transform: translateX(var(--space-3));
+  opacity: 0;
+}
+.schedule-slide-next-leave-to {
+  transform: translateX(calc(var(--space-3) * -1));
+  opacity: 0;
+}
+.schedule-slide-prev-enter-from {
+  transform: translateX(calc(var(--space-3) * -1));
+  opacity: 0;
+}
+.schedule-slide-prev-leave-to {
+  transform: translateX(var(--space-3));
+  opacity: 0;
+}
+@media (max-width: 63.99rem) {
+  .schedule-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .schedule-sidebar {
+    display: none;
+  }
+  .schedule-mobile-filters {
+    display: block;
+  }
+}
+@media (max-width: 48rem) {
+  .schedule-toast {
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    justify-content: space-between;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-toast-enter-active,
+  .schedule-toast-leave-active,
+  .schedule-slide-next-enter-active,
+  .schedule-slide-next-leave-active,
+  .schedule-slide-prev-enter-active,
+  .schedule-slide-prev-leave-active {
+    transition: none;
+  }
+  .schedule-toast-enter-from,
+  .schedule-toast-leave-to,
+  .schedule-slide-next-enter-from,
+  .schedule-slide-next-leave-to,
+  .schedule-slide-prev-enter-from,
+  .schedule-slide-prev-leave-to {
+    transform: none;
   }
 }
 </style>

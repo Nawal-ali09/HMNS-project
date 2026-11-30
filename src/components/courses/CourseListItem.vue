@@ -8,8 +8,8 @@
     :aria-label="`${course.title}, ${course.instructor}, ${course.status}`"
     @click="$emit('select', course)"
   >
-    <span class="course-list-item__emoji" :class="`course-color--${course.color || 'accent'}`">
-      {{ course.emoji || course.title.trim().charAt(0).toUpperCase() || '📚' }}
+    <span class="course-list-item__icon" :class="`course-color--${course.color || 'accent'}`">
+      <CourseIcon :emoji="course.emoji" />
     </span>
     <span class="course-list-item__copy">
       <strong>{{ course.title }}</strong>
@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import CourseIcon from '@/components/courses/CourseIcon.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Course } from '@/services/localData'
 

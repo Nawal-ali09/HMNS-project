@@ -3,7 +3,7 @@
     :type="type"
     :class="['ui-button', `ui-button--${variant}`, { 'ui-button--icon': iconOnly }]"
     :disabled="disabled || loading"
-    :aria-label="iconOnly ? ariaLabel : undefined"
+    :aria-label="ariaLabel"
     :aria-busy="loading || undefined"
   >
     <LoaderCircle v-if="loading" :size="18" class="ui-spinner" aria-hidden="true" />

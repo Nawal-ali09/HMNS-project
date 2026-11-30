@@ -175,7 +175,7 @@ function formatDate(value?: string) {
 .resource-row__star:hover {
   background: var(--color-surface-hover);
 }
-@media (max-width: 52rem) {
+@media (max-width: 63.99rem) {
   .resource-row {
     grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   }
@@ -184,13 +184,19 @@ function formatDate(value?: string) {
     display: none;
   }
 }
-@media (max-width: 36rem) {
+@media (max-width: 48rem) {
   .resource-row {
     gap: var(--space-1);
   }
   .resource-row > :nth-child(8),
   .resource-row > :nth-child(9) {
     display: none;
+  }
+}
+@media (pointer: coarse) {
+  .resource-row :is(a, button) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 }
 @keyframes row-star-pop {

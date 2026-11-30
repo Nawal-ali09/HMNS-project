@@ -602,7 +602,7 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 64rem) {
+@media (max-width: 63.99rem) {
   .notes-workspace__layout {
     grid-template-columns: minmax(15rem, 0.38fr) minmax(0, 1fr);
   }
@@ -631,7 +631,8 @@
   .notes-list-pane {
     position: static;
     max-height: none;
-    min-height: 65vh;
+    min-height: 65svh;
+    min-height: 65dvh;
   }
 
   .notes-editor-pane,
@@ -701,6 +702,22 @@
     min-height: 55vh;
     padding: var(--space-4);
   }
+
+  .notes-toast {
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .notes-toast {
+    right: var(--space-3);
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
+    left: var(--space-3);
+    justify-content: space-between;
+  }
 }
 
 @media (hover: none) {
@@ -714,7 +731,7 @@
   }
 }
 
-@media (max-width: 36rem) {
+@media (max-width: 48rem) {
   .notes-list-pane {
     padding: var(--space-3);
   }
@@ -737,7 +754,7 @@
 
   .notes-toast {
     right: var(--space-3);
-    bottom: calc(var(--space-12) + var(--space-4));
+    bottom: calc(4.25rem + env(safe-area-inset-bottom) + var(--space-3));
     left: var(--space-3);
     justify-content: space-between;
   }

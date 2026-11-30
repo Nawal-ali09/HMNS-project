@@ -11,7 +11,7 @@
       :class="`course-color--${linkedCourse.color || 'accent'}`"
       :to="{ path: '/courses', query: { course: String(linkedCourse.id) } }"
     >
-      <span aria-hidden="true">{{ linkedCourse.emoji || '📚' }}</span>
+      <CourseIcon :emoji="linkedCourse.emoji" :size="14" />
       {{ linkedCourse.title }}
     </RouterLink>
     <span class="note-save-status" role="status" aria-live="polite">
@@ -75,6 +75,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Copy, Download, Maximize2, Minimize2, MoreHorizontal, Pin, Trash2 } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
+import CourseIcon from '@/components/courses/CourseIcon.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import CourseSelect from '@/components/notes/CourseSelect.vue'
 import type { NoteDraft, NoteSaveState } from '@/composables/useNotes'

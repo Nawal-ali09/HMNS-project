@@ -1,10 +1,7 @@
 <template>
   <AppShell>
     <div class="settings-page">
-      <AppPageHeader
-        title="Settings"
-        :subtitle="`${greeting} Make this space feel like yours.`"
-      />
+      <AppPageHeader title="Settings" :subtitle="`${greeting} Make this space feel like yours.`" />
 
       <AppCard class="settings-card">
         <div class="settings-card__header">
@@ -26,7 +23,7 @@
               role="switch"
               aria-label="Enable dark mode"
               :aria-checked="isDarkMode"
-              @change="applyTheme"
+              @change="applyTheme()"
             />
             <span>{{ isDarkMode ? 'Dark mode' : 'Light mode' }}</span>
           </label>
@@ -56,7 +53,45 @@
             </button>
           </div>
         </section>
+
+        <section class="settings-section" aria-labelledby="sample-data-title">
+          <div class="settings-section__copy">
+            <h3 id="sample-data-title">Sample data</h3>
+            <p>A computer engineering semester so you can try everything. Remove it anytime.</p>
+          </div>
+          <div class="settings-sample-actions">
+            <AppButton variant="secondary" @click="loadSamples">Load sample data</AppButton>
+            <AppButton variant="danger" @click="removeConfirmationOpen = true">
+              Remove sample data
+            </AppButton>
+          </div>
+          <Transition name="settings-sample-toast">
+            <p
+              v-if="sampleToastMessage"
+              class="settings-sample-toast"
+              role="status"
+              aria-live="polite"
+            >
+              {{ sampleToastMessage }}
+            </p>
+          </Transition>
+        </section>
       </AppCard>
+      <AppModal
+        :open="removeConfirmationOpen"
+        title="Remove sample data?"
+        description="Only items marked as sample data will be removed. Your own items will stay."
+        @close="removeConfirmationOpen = false"
+      >
+        <p>
+          This removes the sample courses, assignments, notes, tasks, events, study sessions, and
+          PDFs.
+        </p>
+        <template #footer>
+          <AppButton variant="secondary" @click="removeConfirmationOpen = false">Cancel</AppButton>
+          <AppButton variant="danger" @click="removeSamples">Remove sample data</AppButton>
+        </template>
+      </AppModal>
     </div>
   </AppShell>
 </template>
@@ -65,9 +100,16 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import AppShell from '@/components/AppShell.vue'
 import AppCard from '@/components/ui/AppCard.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import { clearSampleData, loadSampleData } from '@/services/sampleLoader'
 
-const isDarkMode = ref(localStorage.getItem('theme') === 'dark')
+const savedTheme = localStorage.getItem('theme')
+const isDarkMode = ref(
+  savedTheme === 'dark' ||
+    (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches),
+)
 const accentOptions = [
   { name: 'Blue', value: 'blue', swatch: '#176bb4' },
   { name: 'Navy', value: 'navy', swatch: '#003092' },
@@ -75,6 +117,9 @@ const accentOptions = [
 ] as const
 type AccentValue = (typeof accentOptions)[number]['value']
 const selectedAccent = ref<AccentValue>('blue')
+const removeConfirmationOpen = ref(false)
+const sampleToastMessage = ref('')
+let sampleToastTimer: ReturnType<typeof setTimeout> | undefined
 const greetings = [
   'Hi there!',
   'Hola!',
@@ -90,11 +135,11 @@ const greeting = ref(greetings[0])
 let greetingIndex = 0
 let greetingInterval: number | undefined
 
-function applyTheme() {
+function applyTheme(persist = true) {
   const theme = isDarkMode.value ? 'dark' : 'light'
   document.documentElement.dataset.theme = theme
   document.body.classList.toggle('dark-mode', isDarkMode.value)
-  localStorage.setItem('theme', theme)
+  if (persist) localStorage.setItem('theme', theme)
 }
 
 function setAccentColor(value: AccentValue) {
@@ -103,8 +148,33 @@ function setAccentColor(value: AccentValue) {
   localStorage.setItem('accentColor', value)
 }
 
+function showSampleToast(message: string) {
+  if (sampleToastTimer !== undefined) clearTimeout(sampleToastTimer)
+  sampleToastMessage.value = message
+  sampleToastTimer = setTimeout(() => {
+    sampleToastMessage.value = ''
+  }, 4000)
+}
+
+function loadSamples() {
+  try {
+    showSampleToast(loadSampleData().message)
+  } catch (error) {
+    showSampleToast(error instanceof Error ? error.message : 'Could not load sample data.')
+  }
+}
+
+function removeSamples() {
+  removeConfirmationOpen.value = false
+  try {
+    showSampleToast(clearSampleData().message)
+  } catch (error) {
+    showSampleToast(error instanceof Error ? error.message : 'Could not remove sample data.')
+  }
+}
+
 onMounted(() => {
-  applyTheme()
+  applyTheme(false)
   const savedAccent = localStorage.getItem('accentColor')
   setAccentColor(savedAccent === 'navy' || savedAccent === 'gold' ? savedAccent : 'blue')
 
@@ -118,12 +188,15 @@ onUnmounted(() => {
   if (greetingInterval !== undefined) {
     window.clearInterval(greetingInterval)
   }
+  if (sampleToastTimer !== undefined) clearTimeout(sampleToastTimer)
 })
 </script>
 
 <style scoped>
 .settings-page {
   display: grid;
+  width: 100%;
+  min-width: 0;
   gap: var(--space-6);
 }
 
@@ -135,9 +208,17 @@ onUnmounted(() => {
   -webkit-text-fill-color: transparent;
 }
 
+.settings-page :deep(.ui-page-header) {
+  width: 100%;
+  min-width: 0;
+}
+
 .settings-card {
   display: grid;
-  width: min(100%, 48rem);
+  width: 100%;
+  max-width: 48rem;
+  min-width: 0;
+  justify-self: start;
   gap: var(--space-6);
   padding: var(--space-6);
 }
@@ -164,6 +245,36 @@ onUnmounted(() => {
   gap: var(--space-4);
   padding-top: var(--space-6);
   border-top: 1px solid var(--color-border);
+}
+
+.settings-sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.settings-sample-toast {
+  width: fit-content;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-text-secondary);
+  font-size: var(--text-small);
+}
+
+.settings-sample-toast-enter-active,
+.settings-sample-toast-leave-active {
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.settings-sample-toast-enter-from,
+.settings-sample-toast-leave-to {
+  opacity: 0;
+  transform: translateY(-0.25rem);
 }
 
 .settings-section h3 {
@@ -238,9 +349,16 @@ onUnmounted(() => {
   border: 1px solid var(--color-border);
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 48rem) {
   .settings-card {
     padding: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-sample-toast-enter-active,
+  .settings-sample-toast-leave-active {
+    transition: none;
   }
 }
 </style>

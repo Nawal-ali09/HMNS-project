@@ -7,7 +7,9 @@
   >
     <form class="course-form" @submit.prevent="$emit('save', { ...draft })">
       <div class="course-form__preview" :class="`course-color--${draft.color}`">
-        <span>{{ draft.emoji }}</span>
+        <span class="course-form__preview-icon">
+          <CourseIcon :emoji="draft.emoji" :size="30" />
+        </span>
         <div>
           <strong>{{ draft.title || 'Course name' }}</strong>
           <small>{{ draft.instructor || 'Instructor' }}</small>
@@ -85,6 +87,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppModal from '@/components/ui/AppModal.vue'
+import CourseIcon from '@/components/courses/CourseIcon.vue'
 import EmojiPicker from '@/components/courses/EmojiPicker.vue'
 import type { Course, CourseColor, CourseStatus } from '@/services/localData'
 

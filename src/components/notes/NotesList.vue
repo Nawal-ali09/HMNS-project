@@ -44,7 +44,7 @@
         :class="{ 'is-active': activeFilter === `course:${course.id}` }"
         @click="$emit('update:activeFilter', `course:${course.id}`)"
       >
-        <span aria-hidden="true">{{ course.emoji || '📚' }}</span>
+        <CourseIcon :emoji="course.emoji" :size="14" />
         {{ course.title }}
       </button>
     </div>
@@ -120,6 +120,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Plus } from '@lucide/vue'
+import CourseIcon from '@/components/courses/CourseIcon.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppEmptyState from '@/components/ui/EmptyState.vue'
 import SearchField from '@/components/ui/SearchField.vue'

@@ -60,6 +60,49 @@ describe('localData', () => {
     )
   })
 
+  it('keeps task order stable when adding ordered tasks beside legacy items', () => {
+    localStorage.setItem(
+      'hmns:tasks',
+      JSON.stringify([
+        { id: 1, text: 'Older task', done: false, createdAt: '2026-01-01T10:00:00.000Z' },
+        { id: 2, text: 'Newer task', done: false, createdAt: '2026-01-02T10:00:00.000Z' },
+      ]),
+    )
+
+    localData.tasks.addOrdered('Next task', 2)
+
+    expect(localData.tasks.list().map((task) => task.text)).toEqual([
+      'Newer task',
+      'Older task',
+      'Next task',
+    ])
+    localData.tasks.updateOrder(1, 0)
+    expect(localData.tasks.list()[0].text).toBe('Older task')
+  })
+
+  it('lists study sessions in an inclusive-start, exclusive-end date range', () => {
+    localData.studySessions.add({ date: '2026-11-30T09:00:00.000Z', minutes: 25, courseId: 7 })
+    localData.studySessions.add({ date: '2026-12-01T09:00:00.000Z', minutes: 15 })
+
+    expect(
+      localData.studySessions.listForRange(
+        new Date('2026-11-30T00:00:00'),
+        new Date('2026-12-01T00:00:00'),
+      ),
+    ).toEqual([expect.objectContaining({ minutes: 25, courseId: 7 })])
+  })
+
+  it('aggregates study minutes into seven local week days', () => {
+    localData.studySessions.add({ date: '2026-11-30T09:00:00.000Z', minutes: 25 })
+    localData.studySessions.add({ date: '2026-12-01T09:00:00.000Z', minutes: 15 })
+
+    const week = localData.studySessions.minutesPerDayForWeek(new Date(2026, 10, 30))
+
+    expect(week).toHaveLength(7)
+    expect(week.slice(0, 2).map((day) => day.minutes)).toEqual([25, 15])
+    expect(week.slice(2).every((day) => day.minutes === 0)).toBe(true)
+  })
+
   it('persists optional resource metadata and retains the data URL', () => {
     const data = 'data:application/pdf;base64,JVBERi0x'
     const uploadedAt = '2026-11-19T00:00:00.000Z'

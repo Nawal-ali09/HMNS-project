@@ -297,7 +297,9 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .resource-reader__document iframe {
   width: 100%;
+  max-width: 100%;
   height: 100%;
+  min-height: 0;
   border: 0;
   background: white;
 }
@@ -393,7 +395,7 @@ function handleKeydown(event: KeyboardEvent) {
 .resource-reader {
   transition: transform var(--duration-fast) ease;
 }
-@media (max-width: 55rem) {
+@media (max-width: 48rem) {
   .reader-backdrop {
     padding: 0;
   }
@@ -417,7 +419,20 @@ function handleKeydown(event: KeyboardEvent) {
     display: none;
   }
 }
-@media (max-width: 35rem) {
+@media (max-width: 48rem) {
+  .resource-reader__notes {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 60dvh;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  }
+}
+@media (max-width: 30rem) {
   .resource-reader__topbar {
     align-items: flex-start;
     padding-inline: var(--space-2);
@@ -430,8 +445,8 @@ function handleKeydown(event: KeyboardEvent) {
     gap: 0;
   }
   .reader-icon-button {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

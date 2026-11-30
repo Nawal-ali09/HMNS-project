@@ -60,7 +60,7 @@
             ><span><BookOpen :size="15" /></span>
           </div>
           <div class="landing-theme-preview__main">
-            <small>WEDNESDAY, NOVEMBER 12</small>
+            <small>MONDAY, NOVEMBER 30</small>
             <h3>Your learning space</h3>
             <div class="landing-theme-preview__card">
               <span><ClipboardList :size="16" /></span>
@@ -68,8 +68,8 @@
               <span class="ui-badge ui-badge--warning">Up next</span>
             </div>
             <div class="landing-theme-preview__progress">
-              <span><strong>Course progress</strong><small>Introduction to Biology</small></span
-              ><b>68%</b><i><em /></i>
+              <span><strong>Study time</strong><small>This week · Cell Biology</small></span
+              ><b>2h 35m</b><i><em /></i>
             </div>
             <div class="landing-theme-preview__dots"><i /><i /><i /><i /><i /><i /></div>
           </div>

@@ -1,10 +1,16 @@
 <template>
   <div class="landing-page">
-    <LandingNav :signed-in="isSignedIn" />
-    <main>
-      <HeroSection :signed-in="isSignedIn" />
-      <FeaturesSection />
-      <FeatureShowcase />
+    <a class="landing-skip-link" href="#landing-main">Skip to content</a>
+    <LandingNav
+      :signed-in="signedIn"
+      :theme="theme"
+      @toggle-theme="setTheme(theme === 'light' ? 'dark' : 'light')"
+    />
+    <main id="landing-main">
+      <HeroSection :signed-in="signedIn" />
+      <FeatureStrip />
+      <ProductTour :signed-in="signedIn" />
+      <ConnectedDiagram />
       <ThemeShowcase
         :theme="theme"
         :accent="accent"
@@ -12,32 +18,33 @@
         @update:accent="setAccent"
       />
       <ResponsiveSection />
+      <ShortcutsBand />
       <HowItWorks />
-      <section class="landing-local-note" aria-label="Local data storage">
-        <div class="landing-local-note__icon"><ShieldCheck :size="21" aria-hidden="true" /></div>
-        <p>
-          <strong>Local-first, for now.</strong> Your data is saved in this browser on this device.
-          It is not yet synced across browsers or devices.
-        </p>
-      </section>
-      <CtaSection :signed-in="isSignedIn" />
+      <LocalFirstNote />
+      <FaqSection />
+      <CtaSection :signed-in="signedIn" />
     </main>
-    <LandingFooter />
+    <LandingFooter :signed-in="signedIn" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { ShieldCheck } from '@lucide/vue'
+import { onMounted, ref } from 'vue'
 import LandingNav from '@/components/landing/LandingNav.vue'
 import HeroSection from '@/components/landing/HeroSection.vue'
-import FeaturesSection from '@/components/landing/FeaturesSection.vue'
-import FeatureShowcase from '@/components/landing/FeatureShowcase.vue'
+import FeatureStrip from '@/components/landing/FeatureStrip.vue'
+import ProductTour from '@/components/landing/ProductTour.vue'
+import ConnectedDiagram from '@/components/landing/ConnectedDiagram.vue'
 import ThemeShowcase from '@/components/landing/ThemeShowcase.vue'
 import ResponsiveSection from '@/components/landing/ResponsiveSection.vue'
+import ShortcutsBand from '@/components/landing/ShortcutsBand.vue'
 import HowItWorks from '@/components/landing/HowItWorks.vue'
+import LocalFirstNote from '@/components/landing/LocalFirstNote.vue'
+import FaqSection from '@/components/landing/FaqSection.vue'
 import CtaSection from '@/components/landing/CtaSection.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
+import { useReveal } from '@/composables/useReveal'
+import { useSessionCta } from '@/composables/useSessionCta'
 import '@/assets/landing.css'
 
 type Theme = 'light' | 'dark'
@@ -45,17 +52,14 @@ type Accent = 'blue' | 'navy' | 'gold'
 
 const theme = ref<Theme>('light')
 const accent = ref<Accent>('blue')
+const { signedIn } = useSessionCta()
+useReveal()
 
-// Authentication currently has no persisted session marker; keep CTAs public
-// until the existing auth flow exposes a real signed-in state.
-const isSignedIn = ref(false)
-let revealObserver: IntersectionObserver | undefined
-
-function setTheme(value: Theme) {
+function setTheme(value: Theme, persist = true) {
   theme.value = value
   document.documentElement.dataset.theme = value
   document.body.classList.toggle('dark-mode', value === 'dark')
-  localStorage.setItem('theme', value)
+  if (persist) localStorage.setItem('theme', value)
 }
 
 function setAccent(value: Accent) {
@@ -66,37 +70,10 @@ function setAccent(value: Accent) {
 
 onMounted(() => {
   const savedTheme = localStorage.getItem('theme')
-  setTheme(savedTheme === 'dark' ? 'dark' : 'light')
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  setTheme(savedTheme === 'dark' || (!savedTheme && prefersDark) ? 'dark' : 'light', false)
 
   const savedAccent = localStorage.getItem('accentColor')
   setAccent(savedAccent === 'navy' || savedAccent === 'gold' ? savedAccent : 'blue')
-
-  if (
-    !('IntersectionObserver' in window) ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  ) {
-    document.querySelectorAll('.landing-reveal').forEach((element) => {
-      element.classList.add('is-visible')
-    })
-    return
-  }
-
-  revealObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible')
-          revealObserver?.unobserve(entry.target)
-        }
-      })
-    },
-    { threshold: 0.12 },
-  )
-
-  document
-    .querySelectorAll('.landing-reveal')
-    .forEach((element) => revealObserver?.observe(element))
 })
-
-onUnmounted(() => revealObserver?.disconnect())
 </script>

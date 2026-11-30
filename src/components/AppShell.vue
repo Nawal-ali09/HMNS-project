@@ -6,11 +6,11 @@
   <div v-else class="app-shell" :class="{ 'app-shell--collapsed': sidebarCollapsed }">
     <aside class="app-sidebar" aria-label="Main navigation">
       <RouterLink class="app-brand" to="/dashboard" aria-label="HMNS Learning Organizer home">
-        <img src="/Admin Logo.png" alt="" class="app-brand__mark" />
-        <span class="app-brand__copy">
-          <strong>HMNS</strong>
-          <small>Learning organizer</small>
-        </span>
+        <img v-if="sidebarCollapsed" src="/HNMS_Icon.png" alt="" class="app-brand__icon" />
+        <template v-else>
+          <img src="/HNMS_Logo.png" alt="" class="app-brand__logo app-brand__logo--light" />
+          <img src="/HMNS__White_Logo.png" alt="" class="app-brand__logo app-brand__logo--dark" />
+        </template>
       </RouterLink>
 
       <div class="app-sidebar__section-label">Workspace</div>
@@ -46,6 +46,25 @@
     </aside>
 
     <div class="app-main">
+      <Transition name="app-sample-banner">
+        <div
+          v-if="sampleDataVisible && !sampleBannerDismissed"
+          class="app-sample-banner"
+          role="status"
+          aria-live="polite"
+        >
+          <span>You're viewing sample data.</span>
+          <RouterLink to="/settings">Remove it</RouterLink>
+          <button
+            type="button"
+            class="app-sample-banner__dismiss"
+            aria-label="Dismiss sample data notice"
+            @click="dismissBanner"
+          >
+            <X :size="16" aria-hidden="true" />
+          </button>
+        </div>
+      </Transition>
       <header class="app-topbar" :class="{ 'app-topbar--search-open': mobileSearchOpen }">
         <button
           class="ui-button ui-button--ghost ui-button--icon app-collapse-button"
@@ -99,6 +118,7 @@
           <div class="app-quick-add">
             <AppButton
               variant="secondary"
+              aria-label="Quick add"
               :aria-expanded="quickAddOpen"
               aria-haspopup="menu"
               @click="quickAddOpen = !quickAddOpen"
@@ -121,7 +141,8 @@
               </RouterLink>
             </div>
           </div>
-          <AppAvatar name="Student" />
+          <TimerChip />
+          <AppAvatar name="Nawal" />
         </div>
       </header>
 
@@ -176,7 +197,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowUpRight,
@@ -200,7 +221,15 @@ import {
 import AppAvatar from '@/components/ui/AppAvatar.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import SearchField from '@/components/ui/SearchField.vue'
+import TimerChip from '@/components/dashboard/TimerChip.vue'
 import { localData } from '@/services/localData'
+import {
+  dismissSampleBanner,
+  isSampleBannerDismissed,
+  SAMPLE_DATA_CHANGED_EVENT,
+  SAMPLE_DATA_MARKER_KEY,
+  sampleDataExists,
+} from '@/services/sampleLoader'
 
 const route = useRoute()
 const router = useRouter()
@@ -211,6 +240,8 @@ const quickAddOpen = ref(false)
 const searchQuery = ref('')
 const mobileSearchOpen = ref(false)
 const mobileSearchContainer = ref<HTMLElement | null>(null)
+const sampleDataVisible = ref(false)
+const sampleBannerDismissed = ref(false)
 
 async function toggleMobileSearch() {
   mobileSearchOpen.value = !mobileSearchOpen.value
@@ -230,11 +261,35 @@ function closeMobileSearch() {
 onMounted(() => {
   const root = document.documentElement
   const savedTheme = localStorage.getItem('theme')
-  root.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light'
-  document.body.classList.toggle('dark-mode', savedTheme === 'dark')
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  const theme = savedTheme === 'dark' || (!savedTheme && prefersDark) ? 'dark' : 'light'
+  root.dataset.theme = theme
+  document.body.classList.toggle('dark-mode', theme === 'dark')
   const savedAccent = localStorage.getItem('accentColor')
   root.dataset.accent = savedAccent === 'navy' || savedAccent === 'gold' ? savedAccent : 'blue'
+  refreshSampleBanner()
+  window.addEventListener(SAMPLE_DATA_CHANGED_EVENT, refreshSampleBanner)
+  window.addEventListener('storage', handleSampleDataStorage)
 })
+
+onUnmounted(() => {
+  window.removeEventListener(SAMPLE_DATA_CHANGED_EVENT, refreshSampleBanner)
+  window.removeEventListener('storage', handleSampleDataStorage)
+})
+
+function refreshSampleBanner() {
+  sampleDataVisible.value = sampleDataExists()
+  sampleBannerDismissed.value = isSampleBannerDismissed()
+}
+
+function handleSampleDataStorage(event: StorageEvent) {
+  if (event.key === SAMPLE_DATA_MARKER_KEY || event.key === null) refreshSampleBanner()
+}
+
+function dismissBanner() {
+  dismissSampleBanner()
+  sampleBannerDismissed.value = true
+}
 
 const navItems = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
@@ -249,7 +304,10 @@ const mobileItems = navItems.filter((item) =>
   ['/dashboard', '/assignments', '/schedule', '/courses'].includes(item.to),
 )
 
-const moreItems = navItems.filter((item) => ['/resources', '/notes'].includes(item.to))
+const moreItems = [
+  ...navItems.filter((item) => ['/resources', '/notes'].includes(item.to)),
+  { label: 'Settings', to: '/settings', icon: Settings },
+]
 
 const quickActions = [
   {
@@ -277,7 +335,7 @@ const searchResults = computed(() => {
       .map((item) => ({
         label: item.title,
         category: `Assignment · ${item.course}`,
-        to: '/assignments',
+        to: { path: '/assignments', query: { assignment: String(item.id) } },
         icon: ClipboardList,
       })),
     ...localData.notes
@@ -307,6 +365,15 @@ const searchResults = computed(() => {
         to: { path: '/resources', query: { file: String(item.id) } },
         icon: FolderOpen,
       })),
+    ...localData.events
+      .list()
+      .filter((item) => item.title.toLocaleLowerCase().includes(query))
+      .map((item) => ({
+        label: item.title,
+        category: `Schedule event${item.course ? ` · ${item.course}` : ''}`,
+        to: { path: '/schedule', query: { date: item.start.slice(0, 10), view: 'day' } },
+        icon: CalendarDays,
+      })),
     ...localData.tasks
       .list()
       .filter((item) => item.text.toLocaleLowerCase().includes(query))
@@ -331,3 +398,75 @@ function confirmLogout() {
   }
 }
 </script>
+
+<style scoped>
+.app-sample-banner {
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-text-secondary);
+  font-size: var(--text-small);
+}
+
+.app-sample-banner a {
+  color: var(--color-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.app-sample-banner__dismiss {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  margin-left: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.app-sample-banner__dismiss:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.app-sample-banner__dismiss:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.app-sample-banner-enter-active,
+.app-sample-banner-leave-active {
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.app-sample-banner-enter-from,
+.app-sample-banner-leave-to {
+  opacity: 0;
+  transform: translateY(-0.25rem);
+}
+
+@media (max-width: 48rem) {
+  .app-sample-banner {
+    justify-content: flex-start;
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sample-banner-enter-active,
+  .app-sample-banner-leave-active {
+    transition: none;
+  }
+}
+</style>

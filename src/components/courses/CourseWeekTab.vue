@@ -5,6 +5,12 @@
         <h3 id="course-week-heading">Week at a glance</h3>
         <p>Meetings and schedule events linked to this course.</p>
       </div>
+      <RouterLink
+        class="ui-button ui-button--secondary"
+        :to="{ path: '/schedule', query: { view: 'week' } }"
+      >
+        Open schedule
+      </RouterLink>
     </div>
     <p v-if="error" class="courses-error" role="alert">{{ error }}</p>
     <div class="course-week-grid" aria-label="Weekly course timetable">
@@ -43,6 +49,14 @@
           <strong>{{ event.title }}</strong>
           <span>{{ formatTime(event.start) }} – {{ formatTime(event.end) }}</span>
         </button>
+        <RouterLink
+          v-for="event in day.events"
+          :key="`schedule-${event.id}`"
+          class="course-week-schedule-link"
+          :to="{ path: '/schedule', query: { date: event.start.slice(0, 10), view: 'day' } }"
+        >
+          View in schedule
+        </RouterLink>
         <button
           v-if="!day.meetings.length && !day.events.length"
           type="button"
@@ -122,6 +136,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Plus } from '@lucide/vue'
+import { RouterLink } from 'vue-router'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppField from '@/components/ui/AppField.vue'
 import AppInput from '@/components/ui/AppInput.vue'
@@ -318,3 +333,11 @@ function formatTime(value: string) {
     : 'Time not set'
 }
 </script>
+
+<style scoped>
+.course-week-schedule-link {
+  color: var(--color-accent);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+</style>

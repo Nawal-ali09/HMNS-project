@@ -4,6 +4,8 @@
     <input
       v-model="model"
       type="search"
+      inputmode="search"
+      enterkeyhint="search"
       class="ui-search__input"
       :placeholder="placeholder"
       :aria-label="label"
