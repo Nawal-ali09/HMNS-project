@@ -15,8 +15,7 @@
       <section class="dashboard-up-next" aria-labelledby="up-next-title">
         <div>
           <div class="dashboard-up-next__label">
-            <label :size="16" aria-hidden="true" > Up next
-            </label>
+            <label :size="16" aria-hidden="true"> Up next </label>
           </div>
           <template v-if="nextAssignment">
             <h2 id="up-next-title">{{ nextAssignment.title }}</h2>
@@ -191,7 +190,6 @@
             </header>
             <div class="dashboard-calendar"><CustomCalendar /></div>
           </AppCard>
-
         </aside>
       </div>
 
@@ -199,40 +197,51 @@
         <AppCard class="dashboard-card">
           <header class="dashboard-card__header">
             <div>
-              <h2>Courses</h2>
-              <p>Keep an eye on your progress.</p>
+              <h2>Your courses</h2>
+              <p>Your active classes, all together.</p>
             </div>
             <RouterLink class="dashboard-card__link" to="/courses"
-              >All courses <ArrowRight :size="15" aria-hidden="true"
+              >View all courses <ArrowRight :size="15" aria-hidden="true"
             /></RouterLink>
           </header>
-          <div v-if="courses.length" class="dashboard-course-list">
-            <div
-              v-for="course in courses.slice(0, 3)"
+          <div v-if="activeCourses.length" class="dashboard-course-list">
+            <RouterLink
+              v-for="course in activeCourses"
               :key="course.id"
-              class="dashboard-course-item"
+              class="dashboard-course-item dashboard-course-item--link"
+              :to="{ path: '/courses', query: { course: String(course.id) } }"
+              :aria-label="`Open ${course.title}, taught by ${course.instructor}`"
             >
-              <div class="dashboard-course-item__copy">
-                <span class="dashboard-course-item__title">{{
+              <span
+                :class="[
+                  'dashboard-course-initial',
+                  `course-color--${course.color || courseCategoryTone(course.category)}`,
+                ]"
+                aria-hidden="true"
+                >{{ course.emoji || courseInitial(course.title) }}</span
+              >
+              <span class="dashboard-course-item__copy">
+                <strong class="dashboard-course-item__title">{{
                   truncateTitle(course.title)
-                }}</span>
-                <span class="dashboard-course-item__meta">{{
-                  course.instructor || 'Course progress'
-                }}</span>
-              </div>
-              <span class="dashboard-course-item__percent">{{ course.progress }}%</span>
-              <ProgressBar :value="course.progress" :label="course.title + ' progress'" />
-            </div>
+                }}</strong>
+                <span class="dashboard-course-item__meta">{{ course.instructor }}</span>
+              </span>
+              <StatusBadge :tone="courseStatusTone(course.status)">
+                {{ course.status[0].toUpperCase() + course.status.slice(1) }}
+              </StatusBadge>
+            </RouterLink>
           </div>
           <AppEmptyState
             v-else
             title="No courses yet"
-            description="Add a course to track your progress."
+            description="Add a course to keep your current classes in one place."
           >
             <template #icon><BookOpen :size="22" /></template>
             <template #action
-              ><RouterLink class="ui-button ui-button--secondary" to="/courses"
-                >Browse courses</RouterLink
+              ><RouterLink
+                class="ui-button ui-button--secondary"
+                :to="{ path: '/courses', query: { create: '1' } }"
+                >Add a course</RouterLink
               ></template
             >
           </AppEmptyState>
@@ -242,22 +251,28 @@
           <header class="dashboard-card__header">
             <h2>Recent notes</h2>
             <RouterLink class="dashboard-card__link" to="/notes"
-              >All notes <ArrowRight :size="15" aria-hidden="true"
+              >View all notes <ArrowRight :size="15" aria-hidden="true"
             /></RouterLink>
           </header>
-          <div v-if="notes.length" class="dashboard-note-list">
+          <div v-if="recentNotes.length" class="dashboard-note-list">
             <RouterLink
-              v-for="note in notes.slice(0, 3)"
+              v-for="note in recentNotes"
               :key="note.id"
               class="dashboard-note-item"
-              to="/notes"
+              :to="{ path: '/notes', query: { note: String(note.id) } }"
             >
               <span class="dashboard-note-icon"><FileText :size="17" aria-hidden="true" /></span>
               <span class="dashboard-note-item__copy">
-                <strong class="dashboard-note-item__title">{{
-                  truncateTitle(note.title)
-                }}</strong>
+                <strong class="dashboard-note-item__title">{{ truncateTitle(note.title) }}</strong>
                 <span class="dashboard-note-item__meta">{{ truncateContent(note.content) }}</span>
+                <span
+                  v-if="courseForNote(note)"
+                  class="dashboard-note-course"
+                  :class="`course-color--${courseForNote(note)?.color || 'accent'}`"
+                >
+                  <span aria-hidden="true">{{ courseForNote(note)?.emoji || '📚' }}</span>
+                  {{ courseForNote(note)?.title }}
+                </span>
               </span>
             </RouterLink>
           </div>
@@ -268,8 +283,10 @@
           >
             <template #icon><FileText :size="22" /></template>
             <template #action
-              ><RouterLink class="ui-button ui-button--secondary" to="/notes"
-                >Open notes</RouterLink
+              ><RouterLink
+                class="ui-button ui-button--secondary"
+                :to="{ path: '/notes', query: { create: '1' } }"
+                >Write a note</RouterLink
               ></template
             >
           </AppEmptyState>
@@ -279,16 +296,15 @@
           <header class="dashboard-card__header">
             <h2>Resources</h2>
             <RouterLink class="dashboard-card__link" to="/resources"
-              >All resources <ArrowRight :size="15" aria-hidden="true"
+              >View all resources <ArrowRight :size="15" aria-hidden="true"
             /></RouterLink>
           </header>
           <div v-if="resources.length" class="dashboard-resource-list">
-            <a
-              v-for="resource in resources.slice(0, 3)"
+            <RouterLink
+              v-for="resource in recentResources"
               :key="resource.id"
               class="dashboard-resource-item dashboard-resource-link"
-              :href="resource.url"
-              :download="resource.name"
+              :to="{ path: '/resources', query: { file: String(resource.id) } }"
             >
               <span class="dashboard-resource-icon"
                 ><FolderOpen :size="17" aria-hidden="true"
@@ -297,10 +313,18 @@
                 <strong class="dashboard-resource-item__title">{{
                   truncateTitle(resource.name)
                 }}</strong>
-                <span class="dashboard-resource-item__meta">PDF resource</span>
+                <span class="dashboard-resource-item__meta">
+                  <StatusBadge
+                    v-if="courseForResource(resource)"
+                    :label="courseForResource(resource)?.title"
+                    :tone="resourceCourseTone(resource)"
+                  />
+                  <span v-else>Unassigned</span>
+                  · {{ formatResourceSize(resource.size ?? 0) }}
+                </span>
               </span>
               <ArrowRight :size="16" aria-hidden="true" />
-            </a>
+            </RouterLink>
           </div>
           <AppEmptyState
             v-else
@@ -309,8 +333,10 @@
           >
             <template #icon><FolderOpen :size="22" /></template>
             <template #action
-              ><RouterLink class="ui-button ui-button--secondary" to="/resources"
-                >Add a resource</RouterLink
+              ><RouterLink
+                class="ui-button ui-button--secondary"
+                :to="{ path: '/resources', query: { upload: '1' } }"
+                >Upload a PDF</RouterLink
               ></template
             >
           </AppEmptyState>
@@ -404,9 +430,15 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppEmptyState from '@/components/ui/EmptyState.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppPageHeader from '@/components/ui/AppPageHeader.vue'
-import ProgressBar from '@/components/ui/ProgressBar.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { localData } from '@/services/localData'
+import {
+  localData,
+  type Course,
+  type CourseColor,
+  type CourseStatus,
+  type Note,
+  type Resource,
+} from '@/services/localData'
 
 const route = useRoute()
 const router = useRouter()
@@ -727,9 +759,29 @@ const formattedToday = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
 }).format(today)
 
-const courses = ref<{ id: number; title: string; instructor: string; progress: number }[]>([])
-const resources = ref<{ id: number; name: string; url: string }[]>([])
-const notes = ref<Array<{ id: number; title: string; content: string }>>([])
+const courses = ref<Course[]>([])
+const activeCourses = computed(() =>
+  courses.value.filter((course) => course.status === 'active').slice(0, 4),
+)
+const resources = ref<Resource[]>([])
+const recentResources = computed(() =>
+  [...resources.value]
+    .sort((a, b) => {
+      const aDate = Math.max(resourceTimestamp(a.lastOpenedAt), resourceTimestamp(a.uploadedAt))
+      const bDate = Math.max(resourceTimestamp(b.lastOpenedAt), resourceTimestamp(b.uploadedAt))
+      return bDate - aDate
+    })
+    .slice(0, 3),
+)
+const notes = ref<Note[]>([])
+const recentNotes = computed(() =>
+  [...notes.value]
+    .sort(
+      (a, b) =>
+        Date.parse(b.updatedAt ?? b.createdAt ?? '') - Date.parse(a.updatedAt ?? a.createdAt ?? ''),
+    )
+    .slice(0, 3),
+)
 interface Assignment {
   id: number
   title: string
@@ -747,12 +799,12 @@ onMounted(() => {
     console.error('Error fetching courses:', error)
   }
   try {
-    resources.value = localData.resources.list().reverse()
+    resources.value = localData.resources.list()
   } catch (error) {
     console.error('Error fetching resources:', error)
   }
   try {
-    notes.value = localData.notes.list().reverse()
+    notes.value = localData.notes.list()
   } catch (err) {
     console.error('Failed to fetch notes:', err)
   }
@@ -765,6 +817,67 @@ onMounted(() => {
 
 const nextAssignment = computed(() => assignments.value[0] ?? null)
 const weekAssignments = computed(() => assignments.value.slice(0, 5))
+
+function courseForNote(note: Note) {
+  return courses.value.find((course) => course.id === note.courseId) ?? null
+}
+
+function courseForResource(resource: Resource) {
+  return courses.value.find((course) => course.id === resource.courseId) ?? null
+}
+
+function resourceTimestamp(value?: string) {
+  const parsed = Date.parse(value ?? '')
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function resourceCourseTone(resource: Resource) {
+  const color = courseForResource(resource)?.color
+  const tones: Partial<Record<CourseColor, 'info' | 'success' | 'warning' | 'danger' | 'neutral'>> =
+    {
+      info: 'info',
+      success: 'success',
+      warning: 'warning',
+      danger: 'danger',
+      neutral: 'neutral',
+    } as const
+  return color ? (tones[color] ?? 'accent') : 'accent'
+}
+
+function formatResourceSize(bytes: number) {
+  return bytes < 1024 ** 2
+    ? `${(bytes / 1024).toFixed(0)} KB`
+    : `${(bytes / 1024 ** 2).toFixed(1)} MB`
+}
+
+function courseInitial(title: string) {
+  return title.trim().charAt(0).toLocaleUpperCase() || '?'
+}
+
+const courseCategoryTones = [
+  'accent',
+  'info',
+  'success',
+  'warning',
+  'danger',
+  'warm',
+  'neutral',
+  'blue',
+] as const
+
+function courseCategoryTone(category: string) {
+  let hash = 0
+  for (const character of category.trim().toLowerCase()) {
+    hash = (hash * 31 + character.charCodeAt(0)) >>> 0
+  }
+  return courseCategoryTones[hash % courseCategoryTones.length]
+}
+
+function courseStatusTone(status: CourseStatus): 'accent' | 'success' | 'neutral' {
+  if (status === 'completed') return 'success'
+  if (status === 'archived') return 'neutral'
+  return 'accent'
+}
 
 const daysUntilDue = (dueDate: string) => {
   if (!dueDate) return Number.NaN

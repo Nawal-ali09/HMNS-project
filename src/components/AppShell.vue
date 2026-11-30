@@ -77,8 +77,8 @@
           />
           <div v-if="searchQuery.trim()" class="app-search-results" role="listbox">
             <RouterLink
-              v-for="result in searchResults"
-              :key="`${result.to}-${result.label}`"
+              v-for="(result, index) in searchResults"
+              :key="`${result.category}-${index}-${result.label}`"
               :to="result.to"
               class="app-search-result"
               role="option"
@@ -111,7 +111,7 @@
               <RouterLink
                 v-for="item in quickActions"
                 :key="item.label"
-                :to="{ path: item.to, query: { create: '1' } }"
+                :to="item.to"
                 class="app-quick-menu__item"
                 role="menuitem"
                 @click="quickAddOpen = false"
@@ -252,11 +252,16 @@ const mobileItems = navItems.filter((item) =>
 const moreItems = navItems.filter((item) => ['/resources', '/notes'].includes(item.to))
 
 const quickActions = [
-  { label: 'New assignment', to: '/assignments', icon: ClipboardList },
-  { label: 'New task', to: '/dashboard', icon: NotebookPen },
-  { label: 'New event', to: '/schedule', icon: CalendarDays },
-  { label: 'New note', to: '/notes', icon: FileText },
-  { label: 'Add course', to: '/courses', icon: BookOpen },
+  {
+    label: 'New assignment',
+    to: { path: '/assignments', query: { create: '1' } },
+    icon: ClipboardList,
+  },
+  { label: 'New task', to: { path: '/dashboard', query: { create: '1' } }, icon: NotebookPen },
+  { label: 'New event', to: { path: '/schedule', query: { create: '1' } }, icon: CalendarDays },
+  { label: 'New note', to: { path: '/notes', query: { create: '1' } }, icon: FileText },
+  { label: 'Resource', to: { path: '/resources', query: { upload: '1' } }, icon: FolderOpen },
+  { label: 'Add course', to: { path: '/courses', query: { create: '1' } }, icon: BookOpen },
 ]
 
 const searchResults = computed(() => {
@@ -278,18 +283,28 @@ const searchResults = computed(() => {
     ...localData.notes
       .list()
       .filter((item) => `${item.title} ${item.content}`.toLocaleLowerCase().includes(query))
-      .map((item) => ({ label: item.title, category: 'Note', to: '/notes', icon: FileText })),
+      .map((item) => ({
+        label: item.title,
+        category: 'Note',
+        to: { path: '/notes', query: { note: String(item.id) } },
+        icon: FileText,
+      })),
     ...localData.courses
       .list()
       .filter((item) => `${item.title} ${item.instructor}`.toLocaleLowerCase().includes(query))
-      .map((item) => ({ label: item.title, category: 'Course', to: '/courses', icon: BookOpen })),
+      .map((item) => ({
+        label: item.title,
+        category: 'Course',
+        to: { path: '/courses', query: { course: String(item.id) } },
+        icon: BookOpen,
+      })),
     ...localData.resources
       .list()
       .filter((item) => item.name.toLocaleLowerCase().includes(query))
       .map((item) => ({
         label: item.name,
         category: 'PDF resource',
-        to: '/resources',
+        to: { path: '/resources', query: { file: String(item.id) } },
         icon: FolderOpen,
       })),
     ...localData.tasks

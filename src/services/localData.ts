@@ -15,6 +15,22 @@ export interface Assignment extends Identified {
   status: string
 }
 
+export type CourseColor =
+  | 'accent'
+  | 'info'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'warm'
+  | 'neutral'
+  | 'blue'
+
+export interface CourseMeeting {
+  day: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  start: string
+  end: string
+}
+
 export interface CalendarEvent extends Identified {
   title: string
   start: string
@@ -29,19 +45,29 @@ export interface Resource extends Identified {
   url: string
   size?: number
   uploadedAt?: string
+  courseId?: number
+  starred?: boolean
+  lastOpenedAt?: string
 }
 
 export interface Note extends Identified {
   title: string
   content: string
+  courseId?: number
+  pinned?: boolean
+  createdAt?: string
+  updatedAt?: string
 }
 
 export interface Course extends Identified {
   title: string
   instructor: string
-  progress: number
+  progress?: number
   category: string
   status: CourseStatus
+  emoji?: string
+  color?: CourseColor
+  meetings?: CourseMeeting[]
 }
 
 export type CourseStatus = 'active' | 'completed' | 'archived'
@@ -93,6 +119,16 @@ function deleteItem<T extends Identified>(key: string, id: number) {
   )
 }
 
+function validTimestamp(value?: string): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
+function resourceDataSize(data: string) {
+  const encoded = data.slice(data.indexOf(',') + 1)
+  const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0
+  return Math.max(0, Math.floor((encoded.length * 3) / 4) - padding)
+}
+
 function isCourseStatus(value: unknown): value is CourseStatus {
   return value === 'active' || value === 'completed' || value === 'archived'
 }
@@ -121,22 +157,62 @@ export const localData = {
     delete: (id: number) => deleteItem<CalendarEvent>('events', id),
   },
   resources: {
-    list: () =>
-      readList<Omit<Resource, 'url'>>('resources').map((resource) => ({
+    list: () => {
+      const now = new Date().toISOString()
+      return readList<Omit<Resource, 'url'>>('resources').map((resource) => ({
         ...resource,
+        size: typeof resource.size === 'number' ? resource.size : resourceDataSize(resource.data),
+        uploadedAt: validTimestamp(resource.uploadedAt) ? resource.uploadedAt : now,
         url: resource.data,
-      })),
+      }))
+    },
+    listByCourse: (courseId: number) =>
+      localData.resources.list().filter((resource) => resource.courseId === courseId),
+    totalBytesUsed: () =>
+      localData.resources.list().reduce((total, resource) => total + (resource.size ?? 0), 0),
     add: (
       name: string,
       data: string,
-      metadata: Pick<Resource, 'size' | 'uploadedAt'> = {},
+      metadata: Pick<Resource, 'size' | 'uploadedAt' | 'courseId'> = {},
     ) => addItem<Omit<Resource, 'url'>>('resources', { name, data, ...metadata }),
+    update: (
+      id: number,
+      patch: Partial<Pick<Resource, 'name' | 'courseId' | 'starred' | 'lastOpenedAt'>>,
+    ) => updateItem<Omit<Resource, 'url'>>('resources', id, patch),
     delete: (id: number) => deleteItem<Omit<Resource, 'url'>>('resources', id),
   },
   notes: {
-    list: () => readList<Note>('notes'),
-    add: (note: Omit<Note, 'id'>) => addItem<Note>('notes', note),
-    update: (id: number, note: Omit<Note, 'id'>) => updateItem<Note>('notes', id, note),
+    list: () => {
+      const now = new Date().toISOString()
+      return readList<Note>('notes').map((note) => {
+        const createdAt = validTimestamp(note.createdAt)
+          ? note.createdAt
+          : validTimestamp(note.updatedAt)
+            ? note.updatedAt
+            : now
+        const updatedAt = validTimestamp(note.updatedAt) ? note.updatedAt : createdAt
+        return { ...note, createdAt, updatedAt }
+      })
+    },
+    add: (note: Omit<Note, 'id'>) => {
+      const now = new Date().toISOString()
+      const createdAt = validTimestamp(note.createdAt) ? note.createdAt : now
+      return addItem<Note>('notes', { ...note, createdAt, updatedAt: now })
+    },
+    update: (id: number, note: Omit<Note, 'id'>) => {
+      const now = new Date().toISOString()
+      const existing = readList<Note>('notes').find((item) => item.id === id)
+      const existingCreatedAt = existing?.createdAt
+      const existingUpdatedAt = existing?.updatedAt
+      const createdAt = validTimestamp(existingCreatedAt)
+        ? existingCreatedAt
+        : validTimestamp(existingUpdatedAt)
+          ? existingUpdatedAt
+          : validTimestamp(note.createdAt)
+            ? note.createdAt
+            : now
+      return updateItem<Note>('notes', id, { ...note, createdAt, updatedAt: now })
+    },
     delete: (id: number) => deleteItem<Note>('notes', id),
   },
   courses: {
@@ -152,7 +228,8 @@ export const localData = {
         }))
         .sort((a, b) => b.id - a.id),
     add: (course: Omit<Course, 'id'>) => addItem<Course>('courses', course),
-    update: (id: number, course: Omit<Course, 'id'>) => updateItem<Course>('courses', id, course),
+    update: (id: number, course: Partial<Omit<Course, 'id'>>) =>
+      updateItem<Course>('courses', id, course),
     delete: (id: number) => deleteItem<Course>('courses', id),
   },
 }

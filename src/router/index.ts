@@ -9,10 +9,12 @@ import ResourcesPage from '@/views/ResourcesPage.vue' // ← import at the top
 import NotesPage from '@/views/NotesPage.vue'
 import CoursesPage from '@/views/CoursesPage.vue'
 import SettingsPage from '@/views/SettingsPage.vue'
+import LandingView from '@/views/LandingView.vue'
 
 const routes = [
-  { path: '/', redirect: '/login' },
+  { path: '/', component: LandingView },
   { path: '/signup', component: SignUpPage },
+  { path: '/register', component: SignUpPage },
   { path: '/login', component: LoginPage },
   { path: '/dashboard', component: Dashboard },
   {
@@ -50,7 +52,6 @@ const routes = [
     name: 'Settings',
     component: SettingsPage,
   },
-  { path: '/', redirect: '/login' },
 ]
 
 const router = createRouter({
@@ -58,4 +59,6 @@ const router = createRouter({
   routes,
 })
 
+// The current login flow does not persist a signed-in session, so public landing
+// routes stay unguarded. Add a redirect here when the app has a durable auth state.
 export default router

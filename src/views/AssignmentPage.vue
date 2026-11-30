@@ -342,14 +342,19 @@ function closeModal() {
 // === Assignments logic ===
 const assignments = ref<Assignment[]>([])
 
-async function sendFSMRequest(transition: string, data?: any) {
+async function sendFSMRequest(transition: string, data?: Partial<Assignment>) {
   try {
     if (transition === 'FETCH_ASSIGNMENTS') {
       return { success: true, assignments: localData.assignments.list() }
     }
-    if (transition === 'ADD_ASSIGNMENT' && data) {
-      localData.assignments.add(data)
-    } else if (transition === 'UPDATE_ASSIGNMENT' && data?.id) {
+    if (transition === 'ADD_ASSIGNMENT' && data && isAssignment(data)) {
+      localData.assignments.add({
+        title: data.title,
+        course: data.course,
+        dueDate: data.dueDate,
+        status: data.status,
+      })
+    } else if (transition === 'UPDATE_ASSIGNMENT' && data?.id && isAssignment(data)) {
       const { id, ...assignment } = data
       localData.assignments.update(id, assignment)
     } else if (transition === 'DELETE_ASSIGNMENT' && data?.id) {
@@ -360,6 +365,15 @@ async function sendFSMRequest(transition: string, data?: any) {
     console.error(`❌ FSM Error during ${transition}:`, err)
     return { success: false, assignments: [], error: err }
   }
+}
+
+function isAssignment(value: Partial<Assignment>): value is Assignment {
+  return (
+    typeof value.title === 'string' &&
+    typeof value.course === 'string' &&
+    typeof value.dueDate === 'string' &&
+    typeof value.status === 'string'
+  )
 }
 
 async function fetchAssignments() {
@@ -513,8 +527,20 @@ function openModal() {
 watch(
   () => route.query.create,
   (shouldCreate) => {
-    if (shouldCreate) {
+    if (shouldCreate === '1' || shouldCreate === '') {
       openModal()
+      const courseId = Number(route.query.course)
+      if (Number.isSafeInteger(courseId) && courseId > 0) {
+        try {
+          form.value.course =
+            localData.courses.list().find((course) => course.id === courseId)?.title ??
+            String(route.query.course)
+        } catch (error) {
+          formError.value =
+            error instanceof Error ? error.message : 'Could not load the selected course.'
+          console.error('Failed to prefill the assignment course:', error)
+        }
+      }
       const query = { ...route.query }
       delete query.create
       router.replace({ path: route.path, query })
